@@ -420,6 +420,13 @@
 .kp-search-scope button {
   text-decoration: underline;
 }
+.kp-search-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
 .kp-reader {
   flex: 1;
   min-height: 0;

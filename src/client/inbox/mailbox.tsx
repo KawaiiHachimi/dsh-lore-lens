@@ -449,6 +449,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             <Icon name="search" />
             <input
               ref={search}
+              list="kp-search-history"
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
                 if (e.key === 'Escape') {
@@ -481,6 +482,11 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 setCollapsed(false);
               }}
             />
+            <datalist id="kp-search-history">
+              {box.searchHistory.map((term) => (
+                <option key={term} value={term} />
+              ))}
+            </datalist>
             <kbd className="kp-search-kbd" aria-hidden="true">/</kbd>
           </label>
         </div>
@@ -734,10 +740,18 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                       .join(', ')
                   : t('已缓存邮件', 'Cached mail')}
               </span>
-              <button disabled={box.searching || box.remoteDone} onClick={() => box.searchArchive()}>
-                {box.searching
-                  ? t('搜索中…', 'Searching…')
-                  : box.remoteDone
+              {box.searching ? (
+                <span className="kp-search-actions">
+                  <small role="status">
+                    {box.searchingList
+                      ? t('搜索中 · ' + box.searchingList, 'Searching · ' + box.searchingList)
+                      : t('搜索中…', 'Searching…')}
+                  </small>
+                  <button type="button" onClick={box.cancelSearch}>{t('取消', 'Cancel')}</button>
+                </span>
+              ) : (
+                <button disabled={box.remoteDone} onClick={() => box.searchArchive()}>
+                  {box.remoteDone
                     ? t('归档已搜索', 'Archive searched')
                     : box.scope
                       ? t('搜索 ', 'Search ') + box.scope
@@ -745,7 +759,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                           '搜索 ' + box.remoteLists.length + ' 个订阅归档',
                           'Search ' + box.remoteLists.length + ' subscriptions',
                         )}
-              </button>
+                </button>
+              )}
             </div>
           )}
           <div

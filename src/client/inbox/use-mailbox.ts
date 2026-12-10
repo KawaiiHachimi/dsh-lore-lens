@@ -15,7 +15,8 @@ import type {
   SyncStatus,
 } from '../../shared/types.js';
 import { inboxPage } from '../../shared/inbox.js';
-import { readLocal, userViews, type Bookmark } from './reading-state.js';
+import { readLocal, writeLocal, userViews, type Bookmark } from './reading-state.js';
+import { appendRecentSearch } from '../../shared/search-history.js';
 import { rpc } from '../api.js';
 import { message } from './ui.js';
 
@@ -62,7 +63,14 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
   const [pending, setPending] = useState(boot.sync.pendingNew);
   const [lastSync, setLastSync] = useState(boot.sync.lastSyncAt);
   const [searching, setSearching] = useState(false);
+  const [searchingList, setSearchingList] = useState<string>();
   const [remoteDone, setRemoteDone] = useState(false);
+  const [searchHistory, setSearchHistory] = useState<string[]>(() => {
+    const saved = readLocal<unknown>('search-history', []);
+    return Array.isArray(saved)
+      ? saved.filter((item): item is string => typeof item === 'string').slice(0, 8)
+      : [];
+  });
 
   const pageCursor = useRef<string | null>();
   const firstMail = useRef(boot.ui.selectedId);
@@ -83,7 +91,16 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
   const applyQuery = (text: string) => {
     setDraft(text);
     setQuery(text.trim());
+    rememberSearch(text);
   };
+  function rememberSearch(text: string) {
+    if (text.trim() === '') return;
+    setSearchHistory((prev) => {
+      const next = appendRecentSearch(prev, text);
+      writeLocal('search-history', next);
+      return next;
+    });
+  }
   useEffect(() => {
     saveUi({ selectedList: scope, searchQuery: query, readFilter: filter, listMode: mode, compact });
   }, [scope, query, filter, mode, compact]);
@@ -206,6 +223,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     remoteRequest.current = undefined;
     setRemoteState({});
     setSearching(false);
+    setSearchingList(undefined);
     setRemoteDone(false);
   }, [listKey]);
   useEffect(() => {
@@ -222,39 +240,61 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     const controller = new AbortController();
     remoteRequest.current = controller;
     setSearching(true);
+    setSearchingList(undefined);
     setError('');
+    rememberSearch(query);
     const next = { ...remoteState };
-    for (const list of remoteLists) {
-      if (failedOnly && !next[list]?.error) continue;
-      if (next[list] && !next[list].error && next[list].next === undefined) continue;
-      try {
-        const result = await rpc<RemoteSearchResult>(
-          'search.remote',
-          { query, lists: [list], offset: next[list]?.next ?? 0, limit: settings.pageSize },
-          controller.signal,
-        );
+    try {
+      for (const list of remoteLists) {
         if (controller.signal.aborted) return;
-        if (result.error) throw new Error(result.error);
-        next[list] = { next: result.nextOffset };
-      } catch (err) {
+        if (failedOnly && !next[list]?.error) continue;
+        if (next[list] && !next[list].error && next[list].next === undefined) continue;
+        setSearchingList(list);
+        try {
+          const result = await rpc<RemoteSearchResult>(
+            'search.remote',
+            { query, lists: [list], offset: next[list]?.next ?? 0, limit: settings.pageSize },
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
+          if (result.error) throw new Error(result.error);
+          next[list] = { next: result.nextOffset };
+        } catch (err) {
+          if (controller.signal.aborted) return;
+          next[list] = { next: next[list]?.next ?? 0, error: formatError(err) };
+        }
         if (controller.signal.aborted) return;
-        next[list] = { next: next[list]?.next ?? 0, error: formatError(err) };
+        setRemoteState({ ...next });
       }
-      setRemoteState({ ...next });
-    }
-    if (controller.signal.aborted) return;
-    const errors = remoteLists.filter((list) => next[list]?.error);
-    setRemoteDone(
-      remoteLists.every((list) => !!next[list] && !next[list].error && next[list].next === undefined),
-    );
-    setSearching(false);
-    remoteRequest.current = undefined;
-    await load(false, true);
-    if (errors.length && identity.current === listKey) {
-      setFault('remote');
-      setError(errors.map((list) => list + ' · ' + next[list].error).join(' | '));
+      if (controller.signal.aborted) return;
+      const errors = remoteLists.filter((list) => next[list]?.error);
+      setRemoteDone(
+        remoteLists.every((list) => !!next[list] && !next[list].error && next[list].next === undefined),
+      );
+      setSearching(false);
+      remoteRequest.current = undefined;
+      await load(false, true);
+      if (errors.length && identity.current === listKey) {
+        setFault('remote');
+        setError(errors.map((list) => list + ' · ' + next[list].error).join(' | '));
+      }
+    } finally {
+      if (remoteRequest.current === controller) {
+        remoteRequest.current = undefined;
+        if (mounted.current) {
+          setSearching(false);
+          setSearchingList(undefined);
+        }
+      }
     }
   }
+  const cancelSearch = useCallback(() => {
+    remoteRequest.current?.abort();
+    remoteRequest.current = undefined;
+    setSearching(false);
+    setSearchingList(undefined);
+    setRemoteDone(false);
+  }, []);
   const sync = useCallback(
     (lists?: string[]) => {
       if (syncTask.current) return syncTask.current;
@@ -499,8 +539,11 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     pending,
     showNew,
     searchArchive,
+    cancelSearch,
     searching,
+    searchingList,
     remoteDone,
+    searchHistory,
     listKey,
   };
 }
