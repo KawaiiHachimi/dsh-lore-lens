@@ -812,8 +812,7 @@
 }
 .kp-rev-table-scroll {
   margin-top: 10px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
   border: 1px solid var(--line);
   border-radius: var(--kp-control-radius);
   background: var(--paper);
