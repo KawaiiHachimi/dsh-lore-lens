@@ -220,7 +220,7 @@ export function Reader({
   const parts = data?.seriesParts || [];
   const tabIcons = {
     letter: 'envelope',
-    raw: 'raw',
+    raw: 'document',
     thread: 'chat',
     files: 'diff',
     versions: 'versions',
