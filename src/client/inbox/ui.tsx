@@ -234,6 +234,15 @@ const ERROR_TEXT: Record<string, [string, string]> = {
   'ai/interrupted': ['AI 响应提前结束，请重试。', 'AI response ended early. Please retry.'],
   'lore-lens/http': ['后端请求失败，请重试。', 'Backend request failed. Please retry.'],
   'lore-lens/rpc': ['后端请求失败，请重试。', 'Backend request failed. Please retry.'],
+  'lore-lens/b4-missing': ['未找到 b4 命令，请先在本机安装 b4。', 'b4 was not found. Install b4 on this machine first.'],
+  'lore-lens/git-missing': ['未找到 git 命令。', 'git was not found.'],
+  'lore-lens/not-git-repo': ['该目录不在 Git 工作树中。', 'The directory is not inside a Git working tree.'],
+  'lore-lens/dirty-tree': [
+    'Git 工作树存在未提交改动，请先提交或暂存。',
+    'The Git working tree has uncommitted changes. Commit or stash them first.',
+  ],
+  'lore-lens/timeout': ['命令执行超时。', 'The command timed out.'],
+  'lore-lens/too-large': ['导出内容超过大小限制。', 'Export exceeds the size limit.'],
 };
 
 export function errorText(code: string | undefined, fallback: string, t?: Translate): string {

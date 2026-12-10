@@ -9,6 +9,15 @@ import { listAvailableModels } from './ai/service.js';
 import { normalizeMsgIdKey } from './mail/encoding.js';
 import { openInFileManager } from './open-path.js';
 import { buildMbox } from '../shared/mbox.js';
+import {
+  B4_RUN_COMMANDS,
+  B4RunError,
+  MUTATING_B4_COMMANDS,
+  checkGitRepo,
+  resolveWorkingDirectory,
+  runB4,
+  type B4RunCommand,
+} from './b4-run.js';
 
 export interface RpcDeps {
   ctx: any;
@@ -406,6 +415,46 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
           missing,
           scope,
         });
+      }
+      case 'b4.run': {
+        const dir = str(params.dir, 4096);
+        const mailId = str(params.id, 500);
+        const command = params.command;
+        if (dir === undefined) return fail('lore-lens/INVALID_INPUT', 'dir is required');
+        if (mailId === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        if (typeof command !== 'string' || !B4_RUN_COMMANDS.includes(command as B4RunCommand)) {
+          return fail('lore-lens/INVALID_INPUT', 'command must be mbox, am or shazam');
+        }
+        const confirm = params.confirm === true;
+        if (params.previewOnly === true) {
+          const cwdError = await resolveWorkingDirectory(dir).catch((error) => error);
+          if (cwdError instanceof Error) return fail('lore-lens/INVALID_INPUT', cwdError.message);
+          if (!MUTATING_B4_COMMANDS.includes(command as B4RunCommand)) {
+            return ok({ requiresConfirm: false });
+          }
+          try {
+            const repo = await checkGitRepo(dir, signal);
+            return ok({ requiresConfirm: true, clean: repo.clean, detail: repo.detail });
+          } catch (error) {
+            return fail(
+              error instanceof B4RunError ? error.code : 'lore-lens/run-failed',
+              error instanceof Error ? error.message : String(error),
+            );
+          }
+        }
+        try {
+          const result = await runB4({
+            dir,
+            command: command as B4RunCommand,
+            messageId: mailId,
+            confirm,
+            signal,
+          });
+          return ok(result);
+        } catch (error) {
+          if (error instanceof B4RunError) return fail(error.code, error.message);
+          return fail('lore-lens/run-failed', error instanceof Error ? error.message : String(error));
+        }
       }
       case 'mail.series': {
         const id = str(params.id, 500);

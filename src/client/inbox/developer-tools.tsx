@@ -7,9 +7,9 @@ import {
   type B4Command,
 } from '../../shared/b4.js';
 import { copyText, downloadText, rpc } from '../api.js';
-import { exportName } from './reading-state.js';
+import { exportName, readLocal, writeLocal } from './reading-state.js';
 import { useState } from 'react';
-import { Dialog, Icon } from './ui.js';
+import { Dialog, Icon, message } from './ui.js';
 
 interface Props {
   id: string;
@@ -23,6 +23,16 @@ interface Props {
 
 export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, close }: Props) {
   const [exporting, setExporting] = useState<'thread' | 'series'>();
+  const [runDir, setRunDir] = useState(() => readLocal<string>('b4-dir', ''));
+  const [running, setRunning] = useState(false);
+  const [pending, setPending] = useState<{ command: 'am' | 'shazam' }>();
+  const [output, setOutput] = useState<{
+    command: string;
+    code: number;
+    stdout: string;
+    stderr: string;
+  }>();
+  const [runError, setRunError] = useState('');
   const cover = parts.find((part) => part.isCover);
   const seriesTarget = parts.length > 1 ? (cover?.id ?? parts[0]?.id ?? id) : id;
   const commands: { key: string; label: string; description: string; text: string; target: string }[] = [
@@ -95,6 +105,62 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       setExporting(undefined);
     }
   }
+  async function prepareRun(command: 'mbox' | 'am' | 'shazam') {
+    setRunError('');
+    const dir = runDir.trim();
+    if (dir === '') {
+      setRunError(t('请填写本地目录的绝对路径。', 'Enter an absolute local directory path.'));
+      return;
+    }
+    writeLocal('b4-dir', dir);
+    if (command === 'mbox') {
+      await executeRun(command, false);
+      return;
+    }
+    setRunning(true);
+    try {
+      const preview = await rpc<{ requiresConfirm: boolean; clean?: boolean }>('b4.run', {
+        dir,
+        id,
+        command,
+        previewOnly: true,
+      });
+      if (!preview.clean) {
+        setRunError(
+          t(
+            '该 Git 工作树存在未提交改动，请先提交或暂存后再运行。',
+            'This Git work tree has uncommitted changes. Commit or stash them first.',
+          ),
+        );
+        return;
+      }
+      setPending({ command });
+    } catch (e) {
+      setRunError(message(e, t));
+    } finally {
+      setRunning(false);
+    }
+  }
+  async function executeRun(command: 'mbox' | 'am' | 'shazam', confirm: boolean) {
+    const dir = runDir.trim();
+    writeLocal('b4-dir', dir);
+    setRunError('');
+    setRunning(true);
+    setPending(undefined);
+    try {
+      const result = await rpc<{
+        command: string;
+        code: number;
+        stdout: string;
+        stderr: string;
+      }>('b4.run', { dir, id: seriesTarget, command, confirm });
+      setOutput(result);
+    } catch (e) {
+      setRunError(message(e, t));
+    } finally {
+      setRunning(false);
+    }
+  }
   return (
     <Dialog
       title={t('开发工具', 'Developer tools')}
@@ -102,6 +168,89 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       close={close}
     >
       <section className="kp-dev-tools">
+        <div className="kp-dev-command">
+          <div className="kp-dev-command-head">
+            <div>
+              <strong>{t('在本机运行 b4', 'Run b4 locally')}</strong>
+              <small>
+                {t(
+                  '只允许 mbox / am / shazam，使用参数数组调用，不经 shell',
+                  'Whitelisted mbox / am / shazam, spawned without a shell',
+                )}
+              </small>
+            </div>
+          </div>
+          <input
+            className="kp-dev-dir"
+            value={runDir}
+            placeholder={t('本地内核仓库绝对路径，例如 /home/me/linux', '/absolute/path/to/linux')}
+            aria-label={t('本地目录路径', 'Local directory path')}
+            onChange={(e) => setRunDir(e.target.value)}
+          />
+          <div className="kp-dev-export-actions">
+            {(['mbox', 'am', 'shazam'] as const).map((command) => (
+              <button
+                key={command}
+                type="button"
+                className="kp-btn"
+                disabled={running || !runDir.trim() || !isSafeMessageId(seriesTarget)}
+                onClick={() => void prepareRun(command)}
+              >
+                {running ? t('运行中…', 'Running…') : `b4 ${command}`}
+              </button>
+            ))}
+          </div>
+          {pending && (
+            <div className="kp-dev-confirm" role="alert">
+              <p>
+                {pending.command === 'am'
+                  ? t(
+                      'b4 am 会在该目录写入提取出的补丁文件。',
+                      'b4 am writes extracted patch files into this directory.',
+                    )
+                  : t(
+                      'b4 shazam 会直接把补丁系列应用到当前 Git 分支。',
+                      'b4 shazam applies the series directly to the current Git branch.',
+                    )}
+              </p>
+              <code>{runDir.trim()}</code>
+              <div className="kp-dev-export-actions">
+                <button type="button" className="kp-btn" onClick={() => setPending(undefined)}>
+                  {t('取消', 'Cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="kp-btn kp-primary"
+                  onClick={() => void executeRun(pending.command, true)}
+                >
+                  {t('确认运行', 'Confirm and run')}
+                </button>
+              </div>
+            </div>
+          )}
+          {runError && (
+            <p className="kp-notice" role="alert">
+              {runError}
+            </p>
+          )}
+          {output && (
+            <div className="kp-dev-output">
+              <div className="kp-dev-command-head">
+                <code>{output.command}</code>
+                <small>
+                  {output.code === 0
+                    ? t('成功', 'Success')
+                    : t('退出码 ', 'Exit code ') + String(output.code)}
+                </small>
+              </div>
+              {(output.stdout || output.stderr) && (
+                <pre className="kp-dev-code">
+                  {output.stdout + (output.stderr ? '\n' + output.stderr : '')}
+                </pre>
+              )}
+            </div>
+          )}
+        </div>
         <div className="kp-dev-export">
           <div className="kp-dev-command-head">
             <div>
