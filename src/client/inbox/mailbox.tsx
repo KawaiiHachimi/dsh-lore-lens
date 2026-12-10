@@ -178,8 +178,21 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const route: Location[] = root ? [{ id: root.id, title: root.title }, ...trail] : [];
   const activeId = route.at(-1)?.id;
   const seriesRow = trail.at(-1)?.seriesRow;
+  const visibleRows = useMemo(() => {
+    if (box.filter !== 'unread') return box.rows;
+    const activeKey = activeId?.toLowerCase();
+    return box.rows.filter((row) => {
+      const members = row.memberIds ?? [row.id];
+      if (members.some((id) => !box.flags.read?.[id.toLowerCase()])) return true;
+      return (
+        activeKey !== undefined &&
+        (row.id.toLowerCase() === activeKey ||
+          members.some((id) => id.toLowerCase() === activeKey))
+      );
+    });
+  }, [box.rows, box.filter, box.flags.read, activeId]);
   const listing = useMemo(() => {
-    const rows = box.rows;
+    const rows = visibleRows;
     const id = activeId?.toLowerCase();
     const exact = rows.findIndex((r) => r.id.toLowerCase() === id);
     if (exact !== -1) return { rows, current: exact };
@@ -191,7 +204,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
       return { rows: expanded, current: anchor + 1, nested: seriesRow };
     }
     return { rows, current: anchor };
-  }, [box.rows, activeId, root?.key, seriesRow]);
+  }, [visibleRows, activeId, root?.key, seriesRow]);
   const followSeries = useRef(false);
   const aiOpen = !!activeId && aiFor === activeId && (!narrow || screen === 'mail');
   const widths = paneWidths(width ?? 1000, collapsed, aiOpen, inboxWidth, aiWidth);
@@ -406,7 +419,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
         }
         if (
           ['j', 'k', 'ArrowDown', 'ArrowUp'].includes(e.key) &&
-          box.rows.length &&
+          listing.rows.length &&
           list.current?.contains(e.target as Node)
         ) {
           e.preventDefault();
@@ -917,7 +930,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 </div>
               );
             })}
-            {!box.rows.length &&
+            {!listing.rows.length &&
               (box.busy || box.syncing ? (
                 <div
                   className="kp-list-skeleton"

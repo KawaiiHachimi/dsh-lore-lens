@@ -416,10 +416,10 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
         if (!mounted.current) return;
         setFlags(result.flags);
         const [, q, , f] = JSON.parse(identity.current);
-        if (f === 'unread' || /is:(?:unread|read)\b/i.test(q)) {
+        if (f !== 'unread' && /is:(?:unread|read)\b/i.test(q)) {
           for (const key of pages.current.keys()) {
             const [, pq, , pf] = JSON.parse(key);
-            if (pf === 'unread' || /is:(?:unread|read)\b/i.test(pq)) pages.current.delete(key);
+            if (pf !== 'unread' && /is:(?:unread|read)\b/i.test(pq)) pages.current.delete(key);
           }
           setRevision((n) => n + 1);
         }
