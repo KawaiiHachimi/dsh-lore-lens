@@ -33,10 +33,15 @@ test('AI settings default to low reasoning effort', () => {
   assert.equal(base.translationReasoningEffort, 'low');
   assert.equal(base.autoSync, true);
   assert.equal(base.markReadOnOpen, true);
+  assert.equal(base.showFollowUpSuggestions, true);
   assert.equal(sanitizeSettingsInput({ aiReasoningEffort: 'high' }, base).aiReasoningEffort, 'high');
   assert.equal(
     sanitizeSettingsInput({ translationReasoningEffort: 'medium' }, base).translationReasoningEffort,
     'medium',
+  );
+  assert.equal(
+    sanitizeSettingsInput({ showFollowUpSuggestions: false }, base).showFollowUpSuggestions,
+    false,
   );
   assert.equal(sanitizeSettingsInput({ aiReasoningEffort: 'invalid' }, base).aiReasoningEffort, 'low');
   const resolved = resolveModel({}, { getSettings: () => ({ ...base, aiProvider: 'p', aiModel: 'm' }) });

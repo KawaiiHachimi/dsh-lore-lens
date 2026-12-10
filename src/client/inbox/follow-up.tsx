@@ -7,11 +7,12 @@ interface Props {
   choices: ReadingTask[];
   current: ReadingTask;
   busy: boolean;
+  showSuggestions?: boolean;
   t: Translate;
   send: (task: ReadingTask, question: string) => void;
 }
 
-export function FollowUp({ choices, current, busy, t, send }: Props) {
+export function FollowUp({ choices, current, busy, showSuggestions = true, t, send }: Props) {
   const [question, setQuestion] = useState('');
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(-1);
@@ -25,9 +26,11 @@ export function FollowUp({ choices, current, busy, t, send }: Props) {
   const ordered = [...choices].sort(
     (a, b) => Number(b.scope === current.scope) - Number(a.scope === current.scope),
   );
-  const matches = ordered.filter((choice) => choice.label.toLowerCase().includes(needle));
-  const quick = ordered.slice(0, 3);
-  const expanded = open && matches.length > 0;
+  const matches = showSuggestions
+    ? ordered.filter((choice) => choice.label.toLowerCase().includes(needle))
+    : [];
+  const quick = showSuggestions ? ordered.slice(0, 3) : [];
+  const expanded = showSuggestions && open && matches.length > 0;
   const highlighted = expanded && index >= 0 && index < matches.length ? index : -1;
   function choose(choice: ReadingTask) {
     setChosen({ task: choice, context });

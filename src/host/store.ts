@@ -140,6 +140,7 @@ export function defaultSettings(): Settings {
     translationProvider: '',
     translationModel: '',
     translationReasoningEffort: 'low',
+    showFollowUpSuggestions: true,
   };
 }
 
@@ -264,6 +265,9 @@ export function sanitizeSettingsInput(input: unknown, current: Settings): Settin
     input.translationReasoningEffort === 'high'
   ) {
     next.translationReasoningEffort = input.translationReasoningEffort;
+  }
+  if (typeof input.showFollowUpSuggestions === 'boolean') {
+    next.showFollowUpSuggestions = input.showFollowUpSuggestions;
   }
   if ('followUpPrompts' in input) {
     if (input.followUpPrompts === null) {

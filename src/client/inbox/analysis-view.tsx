@@ -35,6 +35,7 @@ interface Props {
   choices?: ReadingTask[];
   current: ReadingTask;
   evidence: Evidence[];
+  showSuggestions?: boolean;
   viewSource: (id: string, path?: string, line?: number, quote?: string) => void;
   language: 'zh' | 'en';
   t: Translate;
@@ -48,6 +49,7 @@ export function AnalysisView({
   choices,
   current,
   evidence,
+  showSuggestions = true,
   viewSource,
   language,
   t,
@@ -301,7 +303,16 @@ export function AnalysisView({
             </details>
           );
         })}
-        {choices && <FollowUp choices={choices} current={current} busy={!!busy} t={t} send={start} />}
+        {choices && (
+          <FollowUp
+            choices={choices}
+            current={current}
+            busy={!!busy}
+            showSuggestions={showSuggestions}
+            t={t}
+            send={start}
+          />
+        )}
       </div>
     </>
   );

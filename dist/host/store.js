@@ -109,6 +109,7 @@ export function defaultSettings() {
         translationProvider: '',
         translationModel: '',
         translationReasoningEffort: 'low',
+        showFollowUpSuggestions: true,
     };
 }
 function isRecord(value) {
@@ -213,6 +214,9 @@ export function sanitizeSettingsInput(input, current) {
         input.translationReasoningEffort === 'medium' ||
         input.translationReasoningEffort === 'high') {
         next.translationReasoningEffort = input.translationReasoningEffort;
+    }
+    if (typeof input.showFollowUpSuggestions === 'boolean') {
+        next.showFollowUpSuggestions = input.showFollowUpSuggestions;
     }
     if ('followUpPrompts' in input) {
         if (input.followUpPrompts === null) {

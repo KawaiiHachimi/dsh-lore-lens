@@ -54,6 +54,7 @@ export interface Settings {
   translationProvider: string;
   translationModel: string;
   translationReasoningEffort: 'low' | 'medium' | 'high';
+  showFollowUpSuggestions: boolean;
   followUpPrompts?: FollowUpPromptPreset[];
 }
 

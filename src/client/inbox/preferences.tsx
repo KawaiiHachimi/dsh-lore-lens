@@ -524,6 +524,20 @@ export function Preferences({
         )}
         {tab === 'prompts' && (
           <>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.showFollowUpSuggestions}
+                onChange={(e) => update('showFollowUpSuggestions', e.target.checked)}
+              />
+              {t('在 AI 面板显示推荐追问', 'Show suggested follow-ups in the AI panel')}
+            </label>
+            <p className="kp-muted">
+              {t(
+                '关闭后仍可手动输入追问，只是不再显示推荐追问胶囊和联想列表。',
+                'When off, you can still type follow-ups manually; suggestion chips and autocomplete are hidden.',
+              )}
+            </p>
             <div className="kp-prompt-add">
               <select
                 aria-label={t('追问分类', 'Prompt category')}

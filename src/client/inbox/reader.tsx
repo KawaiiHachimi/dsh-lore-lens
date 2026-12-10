@@ -675,6 +675,7 @@ export function Reader({
             choices={tasks}
             current={currentTask}
             evidence={evidence}
+            showSuggestions={box.settings.showFollowUpSuggestions !== false}
             viewSource={viewSource}
             language={language}
             t={t}
