@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { DiffLine, DiffMode, ParsedMail } from '../../shared/types.js';
 import type { Translate } from '../i18n.js';
 import { copyText, downloadText } from '../api.js';
@@ -28,10 +28,23 @@ function pairChanges(lines: DiffLine[]) {
   flush();
   return rows;
 }
+
+function clampTreeWidth(value: number, workspaceWidth = 1000) {
+  const max = Math.max(140, Math.min(360, workspaceWidth - 220));
+  return Math.min(max, Math.max(140, value));
+}
+
+function displayWidth(text: string) {
+  let width = 0;
+  for (const char of text) width += char === '\t' ? 4 : 1;
+  return width;
+}
+
 function SplitHunk({
   lines,
   wrap,
   split,
+  tableWidth,
   onSplit,
   onEnsureWrap,
   t,
@@ -40,6 +53,7 @@ function SplitHunk({
   lines: DiffLine[];
   wrap: boolean;
   split: number;
+  tableWidth: number;
   onSplit: (value: number) => void;
   onEnsureWrap: () => void;
   t: Translate;
@@ -47,12 +61,13 @@ function SplitHunk({
 }) {
   const pairs = useMemo(() => pairChanges(lines), [lines]);
   const drag = useRef<{ id: number; rect: DOMRect }>();
+  const tableStyle = wrap ? undefined : { width: `calc(${tableWidth}ch)`, minWidth: '100%' };
   return (
-    <div className="kp-split-wrap">
-    <table className="kp-paired-table" data-wrap={wrap}>
+    <div className="kp-split-wrap" data-wrap={wrap}>
+    <table className="kp-paired-table" data-wrap={wrap} style={tableStyle}>
       <colgroup>
-        <col style={wrap ? { width: `${split}%` } : undefined} />
-        <col style={wrap ? { width: `${100 - split}%` } : undefined} />
+        <col style={wrap ? { width: `${split}%` } : { width: '50%' }} />
+        <col style={wrap ? { width: `${100 - split}%` } : { width: '50%' }} />
       </colgroup>
       <thead>
         <tr>
@@ -165,6 +180,12 @@ export function Changes({
   const positions = useRef(readLocal<Record<string, number>>('diff-scroll/' + mail.id, {}));
   const workspace = useRef<HTMLDivElement>(null);
   const navToggle = useRef<HTMLButtonElement>(null);
+  const [treeWidth, setTreeWidth] = useState(() => {
+    const saved = Number(readLocal('diff-tree-width', 220));
+    return clampTreeWidth(Number.isFinite(saved) ? saved : 220);
+  });
+  const [treeDragging, setTreeDragging] = useState(false);
+  const treeDrag = useRef<{ id: number; startX: number; startWidth: number; workspaceWidth: number }>();
   const directories = useMemo(() => {
     const groups = new Map<string, typeof files>();
     for (const f of files) {
@@ -177,6 +198,16 @@ export function Changes({
     return [...groups];
   }, [files]);
   const file = files.find((f) => f.path === path) || files[0];
+  const splitTableWidth = useMemo(() => {
+    if (!file) return 50;
+    let width = 16;
+    for (const item of file.hunks) {
+      for (const line of item.lines) {
+        width = Math.max(width, displayWidth((line.type === ' ' ? '+' : line.type) + ' ' + line.text));
+      }
+    }
+    return (width + 9) * 2;
+  }, [file]);
   const [budget, setBudget] = useState(700);
   const [hunk, setHunk] = useState(0);
   const sheet = useRef<HTMLDivElement>(null);
@@ -208,10 +239,16 @@ export function Changes({
     setBudget(700);
     setHunk(0);
   }, [file?.path]);
-  useEffect(() => {
-    const timer = setTimeout(() => writeLocal('diff-split', split), 150);
-    return () => clearTimeout(timer);
-  }, [split]);
+  const updateSplit = (value: number) => {
+    const next = Math.min(80, Math.max(20, value));
+    setSplit(next);
+    writeLocal('diff-split', next);
+  };
+  const updateTreeWidth = (value: number) => {
+    const next = clampTreeWidth(Math.round(value), workspace.current?.clientWidth ?? 1000);
+    setTreeWidth(next);
+    writeLocal('diff-tree-width', next);
+  };
   useEffect(() => {
     if (!lineJump || file?.path !== lineJump.path) return;
     const index = file.hunks.findIndex(
@@ -318,7 +355,12 @@ export function Changes({
           <Icon name="download" />
         </button>
       </div>
-      <div className="kp-diff-workspace" ref={workspace}>
+      <div
+        className="kp-diff-workspace"
+        ref={workspace}
+        data-tree-dragging={treeDragging || undefined}
+        style={{ '--kp-file-tree-width': treeWidth + 'px' } as CSSProperties}
+      >
         <nav
           hidden={!nav}
           ref={(el) => {
@@ -350,6 +392,60 @@ export function Changes({
             </details>
           ))}
         </nav>
+        <div
+          className="kp-tree-divider"
+          hidden={!nav}
+          role="separator"
+          tabIndex={nav ? 0 : -1}
+          aria-orientation="vertical"
+          aria-label={t('调整文件列表宽度', 'Resize file list')}
+          aria-valuemin={140}
+          aria-valuemax={360}
+          aria-valuenow={treeWidth}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            treeDrag.current = {
+              id: e.pointerId,
+              startX: e.clientX,
+              startWidth: treeWidth,
+              workspaceWidth: workspace.current?.clientWidth ?? 1000,
+            };
+            setTreeDragging(true);
+          }}
+          onPointerMove={(e) => {
+            const current = treeDrag.current;
+            if (!current || current.id !== e.pointerId) return;
+            updateTreeWidth(clampTreeWidth(
+              current.startWidth + e.clientX - current.startX,
+              current.workspaceWidth,
+            ));
+          }}
+          onPointerUp={(e) => {
+            if (treeDrag.current?.id === e.pointerId) {
+              treeDrag.current = undefined;
+              setTreeDragging(false);
+            }
+          }}
+          onLostPointerCapture={() => {
+            treeDrag.current = undefined;
+            setTreeDragging(false);
+          }}
+          onDoubleClick={() => updateTreeWidth(220)}
+          onKeyDown={(e) => {
+            const step = e.shiftKey ? 32 : 12;
+            const max = Math.max(140, Math.min(360, (workspace.current?.clientWidth ?? 1000) - 220));
+            let next: number;
+            if (e.key === 'Home') next = 140;
+            else if (e.key === 'End') next = max;
+            else if (e.key === 'ArrowLeft') next = treeWidth - step;
+            else if (e.key === 'ArrowRight') next = treeWidth + step;
+            else return;
+            e.preventDefault();
+            updateTreeWidth(clampTreeWidth(next, workspace.current?.clientWidth ?? 1000));
+          }}
+        />
         <div
           className="kp-file-sheet"
           data-pan={mode === 'split' && !wrap}
@@ -405,7 +501,8 @@ export function Changes({
                       lines={lines}
                       wrap={wrap}
                       split={split}
-                      onSplit={setSplit}
+                      tableWidth={splitTableWidth}
+                      onSplit={updateSplit}
                       onEnsureWrap={() => {
                         setWrap(true);
                         writeLocal('diff-wrap', true);
