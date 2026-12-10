@@ -3,6 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import type { MailSummary, ProviderCapabilities, ProviderProbe } from '../../shared/types.js';
 import { parseDateHeader, decodeXmlEntities, extractReferencesHeader, htmlToText, normalizeMessageId, parseLoreHref, encodeMsgIdPath, truncateText, decodeEncodedWords } from '../mail/encoding.js';
 import { parseSubject } from '../mail/subject.js';
+import { parseDiffstatSummary } from '../../shared/patch.js';
 import { fetchWithPolicy, RateLimiter, type HttpClientConfig } from './http.js';
 import { isAbortLike, ProviderError, type MailSourceProvider, type OlderResult, type RawFetchResult, type RemoteSearchOptions, type RemoteSearchResponse } from './types.js';
 
@@ -65,7 +66,7 @@ export function parseAtomEntries(xml: string, listFallback: string, source = 'lo
     }
     if (bestHref === '') continue;
     const parsedLink = parseLoreHref(bestHref);
-    if (parsedLink === undefined || parsedLink.list === 'all') continue;
+    if (parsedLink === undefined) continue;
     // Ignore non-message shortcuts like list info pages.
     if (parsedLink.id.length < 3) continue;
     const inReplyTag = /<(?:[A-Za-z0-9_]+:)?in-reply-to\b[^>]*>/.exec(block)?.[0]
@@ -75,16 +76,34 @@ export function parseAtomEntries(xml: string, listFallback: string, source = 'lo
     const inReplyTo = replyHref === undefined ? undefined : parseLoreHref(replyHref)?.id;
     const contentMatch = /<(?:[A-Za-z0-9_]+:)?content\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_]+:)?content>/.exec(block);
     let excerpt = '';
+    let contentText = '';
     if (contentMatch !== null) {
       const html = decodeXmlEntities(contentMatch[1].replace(/<[^>]+>/g, ' '));
       const text = htmlToText(`<div>${html}</div>`);
       excerpt = truncateText(text.replace(/\s+/g, ' ').trim(), 300);
+      const pre = /<pre\b[^>]*>([\s\S]*?)<\/pre>/i.exec(contentMatch[1])?.[1] ?? contentMatch[1];
+      contentText = decodeXmlEntities(pre.replace(/<[^>]+>/g, ''));
     }
     const email = decodeEncodedWords((authorEmail ?? '').trim());
     const name = decodeEncodedWords(decodeAtomText(authorName ?? '')) || email;
     const date = parseDateHeader(decodeAtomText(updated));
     const subject = parseSubject(title, email, name);
-    const list = parsedLink.list || listFallback;
+    const list = parsedLink.list === 'all' ? listFallback : parsedLink.list || listFallback;
+    let files: string[] = [];
+    let diffstat: { additions: number; deletions: number } | undefined;
+    if (subject.isPatch && contentText !== '') {
+      diffstat = parseDiffstatSummary(contentText);
+      const seenFiles = new Set<string>();
+      for (const line of contentText.split('\n')) {
+        if (!line.startsWith('diff --git a/')) continue;
+        const body = line.slice('diff --git '.length);
+        const split = body.lastIndexOf(' b/');
+        if (split <= 2) continue;
+        const path = body.slice(split + 3).trim();
+        if (path !== '') seenFiles.add(path);
+      }
+      files = [...seenFiles].slice(0, 40);
+    }
     const references = inReplyTo === undefined ? [] : [inReplyTo];
     summaries.push({
       id: parsedLink.id,
@@ -103,6 +122,8 @@ export function parseAtomEntries(xml: string, listFallback: string, source = 'lo
       ...(subject.patchVersion === undefined ? {} : { patchVersion: subject.patchVersion }),
       ...(subject.patchIndex === undefined ? {} : { patchIndex: subject.patchIndex }),
       ...(subject.patchTotal === undefined ? {} : { patchTotal: subject.patchTotal }),
+      ...(files.length > 0 ? { files } : {}),
+      ...(diffstat === undefined ? {} : { additions: diffstat.additions, deletions: diffstat.deletions }),
       isBot: subject.isBot,
       ...(excerpt === '' ? {} : { excerpt }),
       fetched: false,

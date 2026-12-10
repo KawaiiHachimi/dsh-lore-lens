@@ -32,6 +32,37 @@ test('public-inbox Atom parser extracts summaries and thread relation', () => {
   assert.ok(e.date > 0);
 });
 
+test('Atom parser keeps /all/ entries and extracts patch diffstat metadata', () => {
+  const xml = `<feed>
+<entry><author><name>Dev</name><email>dev@example.com</email></author>
+<title>[PATCH] foo: adjust driver</title>
+<updated>2026-12-09T03:22:06Z</updated>
+<link href="https://lore.kernel.org/all/patch-1@example.com/"/>
+<content type="xhtml"><div><pre>Adjust driver.
+
+--- 
+ drivers/foo.c | 10 +++++-----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/foo.c b/drivers/foo.c
+--- a/drivers/foo.c
++++ b/drivers/foo.c
+@@ -1 +1 @@
+-old
++new
+</pre></div></content>
+</entry>
+</feed>`;
+  const entries = parseAtomEntries(xml, 'all');
+  assert.equal(entries.length, 1);
+  const entry = entries[0];
+  assert.equal(entry.id, 'patch-1@example.com');
+  assert.equal(entry.list, 'all');
+  assert.deepEqual(entry.files, ['drivers/foo.c']);
+  assert.equal(entry.additions, 6);
+  assert.equal(entry.deletions, 4);
+});
+
 test('Anubis detection and error mapping', () => {
   const anubis = Buffer.from('<!doctype html><html><head><title>Making sure you&#39;re not a bot!</title><script src="/.within.website/x/anubis.js"></script>');
   assert.equal(detectAnubis(anubis, 'text/html; charset=utf-8'), true);

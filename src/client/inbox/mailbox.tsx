@@ -524,6 +524,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             }}
           >
             <option value="">{t('全部缓存', 'All cached mail')}</option>
+            <option value="all">{t('全部归档 (all)', 'All archives (all)')}</option>
             <optgroup label={t('我的订阅', 'Subscriptions')}>
               {box.settings.watchedLists.map((id) => (
                 <option key={id} value={id}>
@@ -533,7 +534,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             </optgroup>
             <optgroup label={t('其他归档', 'Other archives')}>
               {ids
-                .filter((id) => !box.settings.watchedLists.includes(id))
+                .filter((id) => id !== 'all' && !box.settings.watchedLists.includes(id))
                 .map((id) => (
                   <option key={id} value={id}>
                     {id}

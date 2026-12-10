@@ -626,6 +626,9 @@ export class Store {
                     patchTotal: existing.patchTotal ?? item.patchTotal,
                     isBot: existing.isBot || item.isBot,
                     files: existing.files ?? item.files,
+                    additions: existing.additions ?? item.additions,
+                    deletions: existing.deletions ?? item.deletions,
+                    hasDiff: existing.hasDiff ?? item.hasDiff,
                 };
                 this.summaries.set(key, merged);
                 updated += 1;

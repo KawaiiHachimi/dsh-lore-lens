@@ -342,7 +342,7 @@ export class SyncEngine {
     const filterSummaries = (): MailSummary[] => {
       const all = this.store.allSummaries();
       const filtered = all.filter(summary => {
-        if (explicitList && summary.list.toLowerCase() !== explicitList) return false;
+        if (explicitList && explicitList !== 'all' && summary.list.toLowerCase() !== explicitList) return false;
         if (summary.pending && !request.includeNew) return false;
         if (hideBots && (summary.isBot || summary.type === 'ci')) return false;
         if (request.readFilter === 'favorite' && !this.store.isFavorite(summary.id)) return false;
@@ -608,7 +608,7 @@ export class SyncEngine {
     const rawOnDisk = await this.store.getRawMail(id);
     if (rawOnDisk !== undefined) {
       try {
-        const mail = parseRawMail(rawOnDisk, { list: summary.list, source: summary.source, idFallback: summary.id, dateFallback: summary.date });
+        const mail = parseRawMail(rawOnDisk, { list: summary.list === 'all' ? '' : summary.list, source: summary.source, idFallback: summary.id, dateFallback: summary.date });
         const saved = await this.store.upsertParsedMail(mail);
         return { summary: saved, mail, cached: true };
       } catch (error) {
@@ -618,7 +618,7 @@ export class SyncEngine {
     try {
       const result = await this.registry.fetchRaw(summary.list, summary.id, options.signal);
       const mail = parseRawMail(result.value.bytes, {
-        list: summary.list,
+        list: summary.list === 'all' ? '' : summary.list,
         source: result.providerId,
         idFallback: summary.id,
         dateFallback: summary.date,
