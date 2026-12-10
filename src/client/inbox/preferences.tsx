@@ -63,28 +63,49 @@ export function Preferences({
     provider: string,
     model: string,
     onChange: (provider: string, model: string) => void,
-  ) => (
-    <select
-      value={JSON.stringify([provider, model])}
-      onChange={(e) => {
-        const [nextProvider, nextModel] = JSON.parse(e.target.value);
-        onChange(nextProvider, nextModel);
-      }}
-    >
-      <option value={'["",""]'}>
-        {t('DSH 默认模型', 'DSH default') +
-          (models?.defaultSelection ? ' · ' + models.defaultSelection.model : '')}
-      </option>
-      {model && !models?.models.some((item) => item.provider === provider && item.id === model) && (
-        <option value={JSON.stringify([provider, model])}>{model}</option>
-      )}
-      {models?.models.map((item) => (
-        <option key={item.provider + '/' + item.id} value={JSON.stringify([item.provider, item.id])}>
-          {item.providerName} · {item.name}
+  ) => {
+    const grouped: Array<{ provider: string; providerName: string; items: NonNullable<typeof models>['models'] }> = [];
+    for (const item of models?.models ?? []) {
+      let group = grouped.find((entry) => entry.provider === item.provider);
+      if (group === undefined) {
+        group = { provider: item.provider, providerName: item.providerName, items: [] };
+        grouped.push(group);
+      }
+      group.items.push(item);
+    }
+    return (
+      <select
+        value={JSON.stringify([provider, model])}
+        onChange={(e) => {
+          const [nextProvider, nextModel] = JSON.parse(e.target.value);
+          onChange(nextProvider, nextModel);
+        }}
+      >
+        <option value={'["",""]'}>
+          {t('DSH 默认模型', 'DSH default') +
+            (models?.defaultSelection ? ' · ' + models.defaultSelection.model : '')}
         </option>
-      ))}
-    </select>
-  );
+        {model && !models?.models.some((item) => item.provider === provider && item.id === model) && (
+          <option value={JSON.stringify([provider, model])}>{model}</option>
+        )}
+        {grouped.length === 0
+          ? (models?.models ?? []).map((item) => (
+              <option key={item.provider + '/' + item.id} value={JSON.stringify([item.provider, item.id])}>
+                {item.name}
+              </option>
+            ))
+          : grouped.map((group) => (
+              <optgroup key={group.provider} label={group.providerName || group.provider}>
+                {group.items.map((item) => (
+                  <option key={item.provider + '/' + item.id} value={JSON.stringify([item.provider, item.id])}>
+                    {item.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+      </select>
+    );
+  };
   useEffect(() => {
     if (tab !== 'reading') return;
     const controller = new AbortController();
