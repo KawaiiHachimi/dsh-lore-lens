@@ -20,7 +20,7 @@
 ### 搜索、筛选与视图
 
 - 本地全文/条件搜索与远程归档搜索；远程搜索显示当前查询归档，可随时取消，失败重试只查询失败来源。
-- 支持 `author:`、`since:`、`is:read`、`is:unread`、`is:read:false` 等字段表达式、引号短语、`AND` / `OR` / `NOT` 布尔组合和括号。
+- 支持常用字段表达式：`author:` / `from:`、`subject:`、`body:`、`path:` / `file:`、`to:`、`since:` / `after:`、`until:` / `before:`、`id:` / `msgid:`、`series:`、`v<版本号>`、`has:diff|files|reply`，以及 `is:read`、`is:unread`、`is:patch`、`is:favorite` / `starred`、`is:cover`、`is:reply`、`is:bot`；同时支持引号短语、`AND` / `OR` / `NOT` 布尔组合和括号。
 - 搜索历史自动去重并保留最近条目；支持保存和删除自定义视图（包含条件、归档范围、阅读范围和分组方式）。
 
 ### 补丁、版本与差异阅读
