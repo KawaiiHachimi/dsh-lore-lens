@@ -539,6 +539,21 @@ export async function handleRpc(deps, method, rawParams, signal) {
                     return fail('lore-lens/INVALID_INPUT', 'id is required');
                 return ok({ seriesParts: store.seriesPartsFor(id), revisions: store.revisionsFor(id) ?? null });
             }
+            case 'versions.refresh': {
+                const id = str(params.id, 500);
+                if (id === undefined)
+                    return fail('lore-lens/INVALID_INPUT', 'id is required');
+                const result = await engine.refreshRevisions(id, { signal });
+                if (result === undefined)
+                    return fail('lore-lens/not-found', 'Mail not found');
+                return ok({
+                    revisions: result.revisions ?? null,
+                    seriesParts: result.seriesParts,
+                    hits: result.hits,
+                    lists: result.lists,
+                    errors: result.errors,
+                });
+            }
             case 'flags.resolve': {
                 const ids = Array.isArray(params.ids) ? params.ids.filter((item) => typeof item === 'string') : [];
                 const result = {};

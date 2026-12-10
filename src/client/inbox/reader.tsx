@@ -618,6 +618,29 @@ export function Reader({
                     scroll.current?.querySelector('[data-change-note]')?.scrollIntoView({ block: 'center' }),
                   );
                 }}
+                onSearchVersions={async () => {
+                  const result = await rpc<{
+                    revisions: import('../../shared/types.js').RevisionsView | null;
+                    seriesParts: MailSummary[];
+                    hits: number;
+                    lists: string[];
+                    errors: string[];
+                  }>('versions.refresh', { id });
+                  const updated = await getMail({ id, fetch: false });
+                  setData((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          revisions: updated.revisions ?? result.revisions ?? prev.revisions,
+                          seriesParts:
+                            updated.seriesParts?.length || result.seriesParts.length
+                              ? updated.seriesParts ?? result.seriesParts
+                              : prev.seriesParts,
+                        }
+                      : prev,
+                  );
+                  return result;
+                }}
               />
             )}
             {tab === 'raw' && (

@@ -3,6 +3,18 @@ import type { MailSummary, RevisionsView } from '../../shared/types.js';
 import { normalizeMsgIdKey, sha1Hex, truncateText } from './encoding.js';
 import { normalizeTitle } from './subject.js';
 
+export function revisionSearchQuery(
+  summary: Pick<MailSummary, 'fromEmail' | 'baseSubject' | 'subject'>,
+): string {
+  const clean = (value: string) => value.replace(/"/g, ' ').replace(/\s+/g, ' ').trim();
+  const title = clean(summary.baseSubject || summary.subject);
+  const author = clean(summary.fromEmail);
+  const parts: string[] = [];
+  if (author !== '') parts.push(`author:"${author}"`);
+  if (title !== '') parts.push(`subject:"${title}"`);
+  return parts.join(' ');
+}
+
 export interface SeriesGroup {
   key: string;
   authorEmail: string;

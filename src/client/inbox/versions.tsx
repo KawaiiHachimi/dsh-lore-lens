@@ -110,6 +110,7 @@ export function Versions({
   t,
   select,
   original,
+  onSearchVersions,
 }: {
   mail: ParsedMail;
   items: RevisionsView['items'];
@@ -117,6 +118,11 @@ export function Versions({
   t: Translate;
   select: (id: string, title?: string) => void;
   original: () => void;
+  onSearchVersions?: () => Promise<{
+    hits: number;
+    lists: string[];
+    errors: string[];
+  }>;
 }) {
   const others = items
     .filter((r) => r.id !== mail.id && r.version !== mail.patchVersion)
@@ -126,12 +132,19 @@ export function Versions({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [file, setFile] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchStatus, setSearchStatus] = useState('');
+  const [searchError, setSearchError] = useState('');
   const [view, setView] = useState<'changes' | 'full'>('changes');
   const [layout, setLayout] = useState<DiffLayout>(() =>
     readLocal<DiffLayout>('rev-layout', 'unified') === 'split' ? 'split' : 'unified',
   );
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
+  useEffect(() => {
+    if (others.length > 0 && !others.some((r) => r.id === other)) setOther(others[0].id);
+    else if (others.length === 0 && other !== '') setOther('');
+  }, [others.map((r) => r.id).join(','), other]);
   useEffect(() => {
     if (compareFrom && others.some((r) => r.id === compareFrom)) void compare();
   }, [compareFrom]);
@@ -189,11 +202,51 @@ export function Versions({
     if (!pair[1].has(name)) return t('当前版本中移除', 'Removed in current');
     return '';
   };
+  async function searchVersions() {
+    if (!onSearchVersions) return;
+    setSearching(true);
+    setSearchError('');
+    setSearchStatus('');
+    try {
+      const result = await onSearchVersions();
+      setSearchStatus(
+        result.errors.length > 0
+          ? t(
+              `检索完成：命中 ${result.hits} 封，部分归档失败（${result.errors.join('; ')}）`,
+              `Search finished: ${result.hits} hits, some archives failed (${result.errors.join('; ')})`,
+            )
+          : t(
+              `已在 ${result.lists.length} 个归档中检索，命中 ${result.hits} 封。`,
+              `Searched ${result.lists.length} archive(s), ${result.hits} hit(s).`,
+            ),
+      );
+    } catch (e) {
+      setSearchError(message(e, t));
+    } finally {
+      setSearching(false);
+    }
+  }
   return (
     <section className="kp-document">
       <div className="kp-section-head">
         <h3>{t('版本记录', 'Revision history')}</h3>
+        <span className="kp-flex" />
+        {onSearchVersions && (
+          <button
+            type="button"
+            className="kp-btn"
+            disabled={searching}
+            onClick={() => void searchVersions()}
+          >
+            {searching ? t('正在检索…', 'Searching…') : t('检索其他版本', 'Find other revisions')}
+          </button>
+        )}
       </div>
+      {(searchStatus || searchError) && (
+        <p className={searchError ? 'kp-notice' : 'kp-muted'} role={searchError ? 'alert' : 'status'}>
+          {searchError || searchStatus}
+        </p>
+      )}
       {notes.length > 0 ? (
         <div className="kp-rev-note">
           <strong>{t('作者的修订说明', "Author's change notes")}</strong>
@@ -221,6 +274,14 @@ export function Versions({
           </button>
         ))}
       </div>
+      {others.length === 0 && (
+        <p className="kp-muted">
+          {t(
+            '本地尚未关联到其他版本，可点击“检索其他版本”按作者与标题从归档补充查找。',
+            'No other revisions are linked locally yet. Use “Find other revisions” to search archives by author and title.',
+          )}
+        </p>
+      )}
       {others.length ? (
         <div className="kp-rev-compare">
           <div className="kp-tools">

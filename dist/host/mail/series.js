@@ -1,5 +1,16 @@
 import { normalizeMsgIdKey, sha1Hex, truncateText } from './encoding.js';
 import { normalizeTitle } from './subject.js';
+export function revisionSearchQuery(summary) {
+    const clean = (value) => value.replace(/"/g, ' ').replace(/\s+/g, ' ').trim();
+    const title = clean(summary.baseSubject || summary.subject);
+    const author = clean(summary.fromEmail);
+    const parts = [];
+    if (author !== '')
+        parts.push(`author:"${author}"`);
+    if (title !== '')
+        parts.push(`subject:"${title}"`);
+    return parts.join(' ');
+}
 function filesOverlap(a, b) {
     if (a === undefined || b === undefined || a.length === 0 || b.length === 0)
         return 0;

@@ -2,6 +2,7 @@ import { LoreCatalog } from '../catalog.js';
 import { normalizeMsgIdKey } from '../mail/encoding.js';
 import { parseRawMail, splitMbox } from '../mail/parser.js';
 import { ProviderError, isAbortLike } from '../providers/types.js';
+import { revisionSearchQuery } from '../mail/series.js';
 import { collectListFilters, evaluateQuery, hasRemoteSupportedTerms, parseQuery, translateForLore } from '../search/query.js';
 const ACTIVE_STATES = ['patch', 'rfc', 'pull'];
 void ACTIVE_STATES;
@@ -674,6 +675,29 @@ export class SyncEngine {
             parts,
             missing,
             ...(errors.length > 0 ? { errors } : {}),
+        };
+    }
+    async refreshRevisions(id, options = {}) {
+        const summary = this.store.getSummary(id);
+        if (summary === undefined)
+            return undefined;
+        const query = revisionSearchQuery(summary);
+        if (query === '')
+            return { seriesParts: this.store.seriesPartsFor(id), hits: 0, lists: [], errors: [] };
+        const settings = this.store.getSettings();
+        const lists = [...new Set([summary.list, ...settings.watchedLists].filter(Boolean))].slice(0, 8);
+        const result = await this.remoteSearch({
+            query,
+            lists,
+            limit: 100,
+            ...(options.signal === undefined ? {} : { signal: options.signal }),
+        });
+        return {
+            ...(this.store.revisionsFor(id) === undefined ? {} : { revisions: this.store.revisionsFor(id) }),
+            seriesParts: this.store.seriesPartsFor(id),
+            hits: result.items.length,
+            lists,
+            errors: result.error === undefined ? [] : [result.error],
         };
     }
     async ensureThread(id, options = {}) {

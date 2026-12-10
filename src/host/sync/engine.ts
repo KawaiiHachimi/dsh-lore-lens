@@ -11,6 +11,7 @@ import type {
   ProviderId,
   RemoteHit,
   RemoteSearchResult,
+  RevisionsView,
   SyncResult,
   SyncStatus,
   ThreadView,
@@ -24,6 +25,7 @@ import type { ProviderRegistry } from '../providers/registry.js';
 import { normalizeMsgIdKey } from '../mail/encoding.js';
 import { parseRawMail, splitMbox } from '../mail/parser.js';
 import { ProviderError, isAbortLike } from '../providers/types.js';
+import { revisionSearchQuery } from '../mail/series.js';
 import { collectListFilters, evaluateQuery, hasRemoteSupportedTerms, parseQuery, translateForLore, type QueryNode } from '../search/query.js';
 
 export interface EngineOptions {
@@ -678,6 +680,37 @@ export class SyncEngine {
       parts,
       missing,
       ...(errors.length > 0 ? { errors } : {}),
+    };
+  }
+
+  async refreshRevisions(
+    id: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{
+    revisions?: RevisionsView;
+    seriesParts: MailSummary[];
+    hits: number;
+    lists: string[];
+    errors: string[];
+  } | undefined> {
+    const summary = this.store.getSummary(id);
+    if (summary === undefined) return undefined;
+    const query = revisionSearchQuery(summary);
+    if (query === '') return { seriesParts: this.store.seriesPartsFor(id), hits: 0, lists: [], errors: [] };
+    const settings = this.store.getSettings();
+    const lists = [...new Set([summary.list, ...settings.watchedLists].filter(Boolean))].slice(0, 8);
+    const result = await this.remoteSearch({
+      query,
+      lists,
+      limit: 100,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    });
+    return {
+      ...(this.store.revisionsFor(id) === undefined ? {} : { revisions: this.store.revisionsFor(id) }),
+      seriesParts: this.store.seriesPartsFor(id),
+      hits: result.items.length,
+      lists,
+      errors: result.error === undefined ? [] : [result.error],
     };
   }
 
