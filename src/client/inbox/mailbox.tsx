@@ -532,7 +532,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 ))}
             </optgroup>
           </select>
-          <Icon name="down" size={14} />
+          <Icon name="caretDown" size={12} />
         </label>
         <div className="kp-search-row">
           <div
@@ -836,7 +836,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   aria-expanded={savedOpen}
                   onClick={() => setSavedOpen(!savedOpen)}
                 >
-                  {t('视图', 'Views')} <Icon name="down" size={12} />
+                  {t('视图', 'Views')} <Icon name="caretDown" size={10} />
                 </button>
               )}
               <span className="kp-flex" />

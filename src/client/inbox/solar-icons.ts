@@ -62,6 +62,9 @@ export const solarIcons = {
   down: [
     {tag: 'path',d: 'M19 9L12 15L5 9',strokeLinejoin: 'round',strokeLinecap: 'round'},
   ],
+  caretDown: [
+    {tag: 'path',d: 'M12.3704 15.8351L18.8001 9.20467C19.2013 8.79094 18.9581 8 18.4297 8H5.5703C5.04189 8 4.79869 8.79094 5.1999 9.20467L11.6296 15.8351C11.8427 16.0549 12.1573 16.0549 12.3704 15.8351Z',fill: 'currentColor',stroke: 'none'},
+  ],
   external: [
     {tag: 'path',d: 'M13 11L22 2M22 7.34375V2H16.6562',strokeLinejoin: 'round',strokeLinecap: 'round'},
     {tag: 'path',d: 'M22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2',strokeLinecap: 'round'},
