@@ -252,14 +252,16 @@ export function Reader({
   const tasks: ReadingTask[] = [];
   const suggest = (task: ReadingTask, zh: string, en: string) => tasks.push({ ...task, label: t(zh, en) });
   if (mail?.isPatch) {
-    suggest(plain, '这个补丁要解决什么问题？', 'What problem does this patch address?');
+    suggest(plain, '修改涉及哪些关键路径和边界条件？', 'Which key paths and edge cases does the change touch?');
+    suggest(plain, '这个补丁可能引入哪些风险？', 'What risks could this patch introduce?');
     suggest(plain, '哪些设备或使用场景会受影响？', 'Which devices or use cases are affected?');
-    suggest(plain, '修改前后，用户能感受到什么区别？', 'What difference might a user notice?');
+    suggest(plain, '有哪些值得向作者追问的问题？', 'What follow-up questions are worth asking the author?');
   } else {
-    suggest(plain, '作者最想解决的问题是什么？', 'What is the author trying to resolve?');
+    suggest(plain, '讨论的核心分歧是什么？', 'What are the main points of disagreement?');
+    suggest(plain, '目前有哪些明确结论或待确认的问题？', 'What is settled and what remains open?');
     suggest(plain, '作者希望维护者给出什么反馈？', 'What feedback is the author looking for?');
   }
-  suggest(plain, '邮件中有哪些测试结果？', 'What test results does the email report?');
+  suggest(plain, '邮件中有哪些测试或验证证据？', 'What tests or verification evidence does the email provide?');
   suggest(
     plain,
     '哪些结论已经确认，哪些还待验证？',
@@ -273,8 +275,9 @@ export function Reader({
       label: '',
       source: t('已收录系列邮件', 'Cached series messages') + ' · ' + parts.length,
     };
-    suggest(series, '这组补丁分别负责什么？', 'What does each patch in this series do?');
-    suggest(series, '这组补丁应该按什么顺序阅读？', 'In what order should I read this series?');
+    suggest(series, '这组补丁之间的依赖关系是什么？', 'What are the dependencies between these patches?');
+    suggest(series, '各补丁分别改了什么，应该按什么顺序阅读？', 'What does each patch change, and in what order should I read them?');
+    suggest(series, '哪些补丁最值得重点评审？', 'Which patches deserve the closest review?');
   }
   const threadTask: ReadingTask = {
     action: 'thread-summary',
@@ -283,9 +286,9 @@ export function Reader({
     source: t('已收录讨论', 'Cached thread') + ' · ' + (thread?.count ?? 0),
   };
   if ((thread?.count ?? 0) > 1) {
-    suggest(threadTask, '评审者还有哪些顾虑？', 'What concerns did reviewers raise?');
-    suggest(threadTask, '讨论中达成了哪些共识？', 'What did the participants agree on?');
-    suggest(threadTask, '根据这些回复，下一步是什么？', 'What are the next steps according to the replies?');
+    suggest(threadTask, '评审者主要提出了哪些顾虑？', 'What concerns did reviewers raise?');
+    suggest(threadTask, '讨论中有哪些结论和未决问题？', 'What conclusions and open questions does the thread have?');
+    suggest(threadTask, '根据回复，下一步需要确认什么？', 'What needs to be confirmed next?');
   }
   const fileTask: ReadingTask = {
     action: 'code-analysis',
@@ -299,9 +302,9 @@ export function Reader({
     source: focusPath || files[0]?.path || '',
   };
   if (tab === 'files' && fileTask.filePath) {
-    suggest(fileTask, '这个文件的哪处改动最关键？', 'Which change in this file matters most?');
-    suggest(fileTask, '修改前后的执行路径有什么不同？', 'How does the execution path change?');
-    suggest(fileTask, '哪些边界情况值得测试？', 'Which edge cases are worth testing?');
+    suggest(fileTask, '这个文件的改动影响哪些执行路径？', 'Which execution paths does this file change affect?');
+    suggest(fileTask, '这处改动有哪些潜在风险和边界情况？', 'What risks and edge cases could this change have?');
+    suggest(fileTask, '应该补充哪些测试来验证？', 'What tests should be added to verify this?');
   }
   const currentTask = tab === 'files' ? fileTask : tab === 'thread' ? threadTask : plain;
   const sourceMails = [...(thread?.flat.map((n) => n.summary) ?? []), ...parts];

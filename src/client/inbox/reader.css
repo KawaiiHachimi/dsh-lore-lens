@@ -2809,6 +2809,36 @@
   align-items: center;
   --kp-question-height: 30px;
 }
+.kp-quick-asks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 4px 0 10px;
+}
+.kp-quick-asks > span {
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-quick-asks button {
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: start;
+}
+.kp-quick-asks button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--soft);
+}
+.kp-quick-asks button:disabled {
+  opacity: 0.55;
+}
 .kp .kp-question > input,
 .kp .kp-question > button {
   box-sizing: border-box;

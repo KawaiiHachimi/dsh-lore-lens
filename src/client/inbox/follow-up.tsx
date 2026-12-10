@@ -22,9 +22,11 @@ export function FollowUp({ choices, current, busy, t, send }: Props) {
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const needle = question.toLowerCase().trim();
-  const matches = choices
-    .filter((choice) => choice.label.toLowerCase().includes(needle))
-    .sort((a, b) => Number(b.scope === current.scope) - Number(a.scope === current.scope));
+  const ordered = [...choices].sort(
+    (a, b) => Number(b.scope === current.scope) - Number(a.scope === current.scope),
+  );
+  const matches = ordered.filter((choice) => choice.label.toLowerCase().includes(needle));
+  const quick = ordered.slice(0, 3);
   const expanded = open && matches.length > 0;
   const highlighted = expanded && index >= 0 && index < matches.length ? index : -1;
   function choose(choice: ReadingTask) {
@@ -50,6 +52,21 @@ export function FollowUp({ choices, current, busy, t, send }: Props) {
       <p className="kp-question-scope">
         {t('提问对象', 'Ask about')} · <strong>{task.filePath || task.source}</strong>
       </p>
+      {quick.length > 0 && (
+        <div className="kp-quick-asks" aria-label={t('推荐追问', 'Suggested follow-ups')}>
+          <span>{t('推荐追问', 'Suggestions')}</span>
+          {quick.map((choice) => (
+            <button
+              key={choice.scope + choice.label}
+              type="button"
+              disabled={busy}
+              onClick={() => choose(choice)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="kp-question"
         onBlur={(e) => {
