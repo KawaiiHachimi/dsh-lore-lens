@@ -995,12 +995,23 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                       </span>
                     )}
                     {!box.compact && row.filePath && (
-                      <span className="kp-row-diff" title={t('已缓存的变更 · ', 'Cached changes · ') + row.filePath}>
+                      <span
+                        className="kp-row-diff"
+                        title={
+                          row.fileCountLabel && row.fileCountLabel !== '1'
+                            ? t(
+                                '已缓存的变更 · ' + row.fileCountLabel + ' 个文件',
+                                'Cached changes · ' + row.fileCountLabel + ' files',
+                              )
+                            : t('已缓存的变更 · ', 'Cached changes · ') + row.filePath
+                        }
+                      >
                         <Icon name="files" size={12} />
-                        {row.fileCountLabel && row.fileCountLabel !== '1' && (
+                        {row.fileCountLabel && row.fileCountLabel !== '1' ? (
                           <span>{t(row.fileCountLabel + ' 个文件', row.fileCountLabel + ' files')}</span>
+                        ) : (
+                          <code>{row.filePath.split('/').pop()}</code>
                         )}
-                        <code>{row.filePath.split('/').pop()}</code>
                         {row.additions !== undefined && <span className="kp-plus">+{row.additions}</span>}
                         {row.deletions !== undefined && <span className="kp-minus">−{row.deletions}</span>}
                       </span>
