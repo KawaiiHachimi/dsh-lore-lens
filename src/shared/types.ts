@@ -66,12 +66,13 @@ export interface UiPrefs {
   aiExpanded?: boolean;
   scrollPositions?: Record<string, number>;
   searchQuery?: string;
-  readFilter?: 'all' | 'patch' | 'favorite';
+  readFilter?: 'all' | 'patch' | 'favorite' | 'unread';
   savedViewId?: string;
 }
 
 export interface MailFlags {
   favorite: Record<string, number>;
+  read: Record<string, number>;
 }
 
 export interface DiffLine {
@@ -272,7 +273,7 @@ export interface ListQueryRequest {
   mode?: ListMode;
   query?: string;
   list?: string;
-  readFilter?: 'all' | 'patch' | 'favorite';
+  readFilter?: 'all' | 'patch' | 'favorite' | 'unread';
   cursor?: string | null;
   limit?: number;
   includeNew?: boolean;

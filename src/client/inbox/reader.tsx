@@ -214,6 +214,7 @@ export function Reader({
   const language = box.settings.aiLanguage === 'auto' ? locale : box.settings.aiLanguage;
   const title = summary?.baseSubject || (row.id === id ? row.title : '');
   const star = !!box.flags.favorite[id.toLowerCase()];
+  const read = !!box.flags.read?.[id.toLowerCase()];
   const thread = data?.thread;
   const files = mail?.patch.files || [];
   const revisions = data?.revisions?.items || [];
@@ -457,6 +458,12 @@ export function Reader({
               label={star ? t('取消收藏', 'Unstar') : t('收藏邮件', 'Star message')}
               active={star}
               onClick={() => void box.favorite(id, !star)}
+            />
+            <Tool
+              icon="check"
+              label={read ? t('标记未读', 'Mark as unread') : t('标记已读', 'Mark as read')}
+              active={read}
+              onClick={() => void box.markRead(id, !read)}
             />
             <a
               className="kp-tool"

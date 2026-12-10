@@ -33,7 +33,10 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
   const [draft, setDraft] = useState(query);
   const [mode, setMode] = useState(boot.ui.listMode || settings.listMode);
   const [compact, setCompact] = useState(boot.ui.compact === true);
-  const [flags, setFlags] = useState(boot.flags);
+  const [flags, setFlags] = useState<MailFlags>(() => ({
+    favorite: boot.flags.favorite ?? {},
+    read: boot.flags.read ?? {},
+  }));
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [bookmark] = useState(() => readLocal<Bookmark | undefined>('reading', undefined));
   const [selected, setSelected] = useState<InboxRow | undefined>(bookmark?.row);
@@ -354,6 +357,58 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
       });
     return writeQueue.current;
   }, [formatError]);
+  const markRead = useCallback((ids: string | string[], value = true) => {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => id.trim() !== '');
+    if (list.length === 0) return Promise.resolve();
+    setFlags((prev) => {
+      const read = { ...(prev.read ?? {}) };
+      const now = Date.now();
+      for (const id of list) {
+        const key = id.toLowerCase();
+        if (value) read[key] = now;
+        else delete read[key];
+      }
+      return { ...prev, read };
+    });
+    return rpc<{ flags: MailFlags }>('flags.set', { ids: list, kind: 'read', value })
+      .then((result) => {
+        if (!mounted.current) return;
+        setFlags(result.flags);
+        const [, q, , f] = JSON.parse(identity.current);
+        if (f === 'unread' || /is:(?:unread|read)\b/i.test(q)) {
+          for (const key of pages.current.keys()) {
+            const [, pq, , pf] = JSON.parse(key);
+            if (pf === 'unread' || /is:(?:unread|read)\b/i.test(pq)) pages.current.delete(key);
+          }
+          setRevision((n) => n + 1);
+        }
+      })
+      .catch((err) => {
+        if (mounted.current) setError(formatError(err));
+      });
+  }, [formatError]);
+  const markAllRead = useCallback(async () => {
+    try {
+      const [currentScope, currentQuery, currentMode, currentFilter] = JSON.parse(identity.current);
+      const result = await rpc<{ flags: MailFlags; count: number }>('read.markAll', {
+        ...(currentScope ? { list: currentScope } : {}),
+        query: currentQuery ?? '',
+        mode: currentMode,
+        readFilter: currentFilter,
+      });
+      if (!mounted.current) return;
+      setFlags(result.flags);
+      for (const key of pages.current.keys()) {
+        const [, q, , f] = JSON.parse(key);
+        if (f === 'unread' || /is:(?:unread|read)\b/i.test(q)) pages.current.delete(key);
+      }
+      if (currentFilter === 'unread' || /is:(?:unread|read)\b/i.test(currentQuery ?? '')) {
+        setRevision((n) => n + 1);
+      }
+    } catch (err) {
+      if (mounted.current) setError(formatError(err));
+    }
+  }, [formatError]);
   async function showNew(checkArchive = false): Promise<boolean> {
     if (newRequest.current || listRequest.current || remoteRequest.current || identity.current !== listKey)
       return false;
@@ -418,6 +473,8 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     setCompact,
     flags,
     favorite,
+    markRead,
+    markAllRead,
     rows,
     loadedKey,
     selected,

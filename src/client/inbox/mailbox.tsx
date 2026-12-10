@@ -222,6 +222,9 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   useEffect(() => {
     if (root && (opened || box.bookmark?.row.id === root.id)) writeLocal('reading', { row: root, trail });
   }, [root, trail, opened]);
+  useEffect(() => {
+    if (opened && activeId) void box.markRead(activeId);
+  }, [opened, activeId, box.markRead]);
   const fields = splitFilter(box.draft);
   const notify = useCallback((text: string) => {
     clearTimeout(noticeTimer.current);
@@ -336,6 +339,9 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     };
   }, []);
   const formatRowDate = useMemo(() => inboxDates(today, locale), [today, locale]);
+  const hasUnread = listing.rows.some((row) =>
+    (row.memberIds ?? [row.id]).some((id) => !box.flags.read?.[id.toLowerCase()]),
+  );
   let day = '';
   return (
     <section
@@ -629,6 +635,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
               {(
                 [
                   ['all', 'inbox', t('全部邮件', 'All mail')],
+                  ['unread', 'envelope', t('未读', 'Unread')],
                   ['favorite', 'star', t('收藏', 'Starred')],
                 ] as const
               ).map(([id, icon, label]) => (
@@ -664,6 +671,12 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 </button>
               )}
             </nav>
+            <Tool
+              icon="check"
+              label={t('当前列表全部已读', 'Mark current list as read')}
+              disabled={box.busy || !hasUnread}
+              onClick={() => void box.markAllRead()}
+            />
             <Tool
               icon={box.compact ? 'dense' : 'detailed'}
               label={box.compact ? t('切换为详细列表', 'Switch to detailed list') : t('切换为紧凑列表', 'Switch to compact list')}
@@ -751,6 +764,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             {listing.rows.map((row, index) => {
               const members = row.memberIds ?? [row.id];
               const starred = members.some((id) => box.flags.favorite[id.toLowerCase()]);
+              const unread = members.some((id) => !box.flags.read?.[id.toLowerCase()]);
               const stamp = formatRowDate(row.date);
               const next = stamp.heading;
               const nested = row === listing.nested;
@@ -772,10 +786,12 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                     onFocus={() => setCursor(index)}
                     className="kp-mail-row"
                     data-series-child={nested || undefined}
+                    data-unread={unread || undefined}
                     aria-current={listing.current === index}
                     onClick={() => open(row)}
                   >
                     <span className="kp-subject">
+                      {unread && <span className="kp-unread-dot" aria-hidden="true" />}
                       {!box.compact && kindLabel}
                       <strong title={row.title}>{row.title}</strong>
                     </span>
@@ -859,11 +875,13 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 <p className="kp-list-state">
                   {box.query
                     ? t('当前条件没有匹配邮件', 'No matches for these filters')
-                    : box.filter === 'favorite'
-                      ? t('还没有收藏，读信时点星标即可收藏。', 'Star a message to save it here.')
-                      : box.syncError
-                        ? t('暂时无法读取归档', 'Archive unavailable')
-                        : t('这个归档还没有缓存', 'No cached mail in this archive')}
+                    : box.filter === 'unread'
+                      ? t('没有未读邮件', 'You are all caught up.')
+                      : box.filter === 'favorite'
+                        ? t('还没有收藏，读信时点星标即可收藏。', 'Star a message to save it here.')
+                        : box.syncError
+                          ? t('暂时无法读取归档', 'Archive unavailable')
+                          : t('这个归档还没有缓存', 'No cached mail in this archive')}
                   {!box.busy && (box.query || box.filter !== 'all') && (
                     <button className="kp-btn" onClick={clearFilters}>
                       {t('清除筛选', 'Clear filters')}

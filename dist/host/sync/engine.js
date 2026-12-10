@@ -302,11 +302,14 @@ export class SyncEngine {
                     return false;
                 if (request.readFilter === 'patch' && !isPatchLike(summary))
                     return false;
+                if (request.readFilter === 'unread' && this.store.isRead(summary.id))
+                    return false;
                 if (mode === 'patch' && !isPatchLike(summary))
                     return false;
                 return evaluateQuery(ast, summary, {
                     now: Date.now(),
                     isFavorite: id => this.store.isFavorite(id),
+                    isRead: id => this.store.isRead(id),
                 });
             });
             return filtered;
@@ -379,6 +382,40 @@ export class SyncEngine {
             listCounts,
             ...(olderError ? { olderError } : {}),
         };
+    }
+    async listMatchingIds(request) {
+        const settings = this.store.getSettings();
+        let queryText = (request.query ?? '').trim();
+        if (request.savedViewId) {
+            const view = this.store.listViews().find(item => item.id === request.savedViewId);
+            if (view)
+                queryText = view.query;
+        }
+        const ast = parseQuery(queryText);
+        const explicitList = request.list?.trim().toLowerCase() || undefined;
+        const mode = request.mode || settings.listMode;
+        const hideBots = settings.hideBots === true;
+        return this.store.allSummaries().filter(summary => {
+            if (explicitList && summary.list.toLowerCase() !== explicitList)
+                return false;
+            if (summary.pending && !request.includeNew)
+                return false;
+            if (hideBots && (summary.isBot || summary.type === 'ci'))
+                return false;
+            if (request.readFilter === 'favorite' && !this.store.isFavorite(summary.id))
+                return false;
+            if (request.readFilter === 'patch' && !isPatchLike(summary))
+                return false;
+            if (request.readFilter === 'unread' && this.store.isRead(summary.id))
+                return false;
+            if (mode === 'patch' && !isPatchLike(summary))
+                return false;
+            return evaluateQuery(ast, summary, {
+                now: Date.now(),
+                isFavorite: id => this.store.isFavorite(id),
+                isRead: id => this.store.isRead(id),
+            });
+        }).map(summary => summary.id);
     }
     buildTopics(summaries) {
         const groups = new Map();
@@ -646,6 +683,7 @@ export class SyncEngine {
                     const passed = evaluateQuery(ast, summary, {
                         now: Date.now(),
                         isFavorite: id => this.store.isFavorite(id),
+                        isRead: id => this.store.isRead(id),
                         remoteMode: true,
                     });
                     if (!passed)

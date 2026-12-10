@@ -169,34 +169,8 @@ function isEmptyNode(node: QueryNode): boolean {
 
 // Normalize state saved by earlier desktop installations, including mixed boolean queries.
 export function migrateMailboxFilter(value: unknown) {
-  return value === 'favorite' || value === 'patch' ? value : 'all';
+  return value === 'favorite' || value === 'patch' || value === 'unread' ? value : 'all';
 }
 export function migrateQuery(query: string): string {
-  if (!/is:(?:"|“)?(?:unread|read)\b/i.test(query)) return query;
-  let removed = false;
-  function prune(node: QueryNode): string {
-    if (node.kind === 'term') {
-      if (node.key === 'is' && /^(unread|read)$/i.test(node.value)) {
-        removed = true;
-        return '';
-      }
-      const value = node.key
-        ? /[\s()“”"]/.test(node.value)
-          ? JSON.stringify(node.value)
-          : node.value
-        : JSON.stringify(node.value);
-      return (node.key ? node.key + ':' : '') + value;
-    }
-    if (node.kind === 'not') {
-      const value = prune(node.child);
-      return value ? 'NOT ' + value : '';
-    }
-    const children = node.children.map(prune).filter(Boolean);
-    return children.length < 2
-      ? children[0] || ''
-      : '(' + children.join(node.kind === 'and' ? ' AND ' : ' OR ') + ')';
-  }
-  const ast = parseQuery(query);
-  const value = ast ? prune(ast) : '';
-  return removed ? value : query;
+  return query;
 }

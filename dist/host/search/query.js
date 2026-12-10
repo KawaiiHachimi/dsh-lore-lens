@@ -132,6 +132,8 @@ function matchTerm(node, summary, ctx) {
             switch (lower) {
                 case 'favorite':
                 case 'starred': return ctx.isFavorite(summary.id);
+                case 'read': return ctx.isRead?.(summary.id) === true;
+                case 'unread': return ctx.isRead?.(summary.id) !== true;
                 case 'bot':
                 case 'ci': return summary.isBot === true || summary.type === 'ci';
                 case 'patch': return summary.isPatch || summary.type === 'patch' || summary.type === 'rfc';
@@ -258,8 +260,11 @@ export function translateForLore(node) {
 export function hasRemoteSupportedTerms(node) {
     if (node === undefined)
         return true;
-    if (node.kind === 'term')
+    if (node.kind === 'term') {
+        if (node.key?.toLowerCase() === 'is' && /^(unread|read)$/i.test(node.value))
+            return false;
         return node.value.trim() !== '';
+    }
     if (node.kind === 'not')
         return hasRemoteSupportedTerms(node.child);
     return node.children.some(hasRemoteSupportedTerms);

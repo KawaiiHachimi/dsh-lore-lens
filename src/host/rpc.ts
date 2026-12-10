@@ -114,7 +114,7 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
       }
       case 'list.query': {
         const mode = typeof params.mode === 'string' && (params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch') ? params.mode : undefined;
-        const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite'
+        const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite' || params.readFilter === 'unread'
           ? params.readFilter
           : undefined;
         const request: import('../shared/types.js').ListQueryRequest = {
@@ -188,16 +188,34 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
       case 'flags.set': {
         const kind = params.kind;
         const value = params.value !== false;
-        if (kind !== 'favorite') return fail('lore-lens/INVALID_INPUT', 'kind must be favorite');
+        if (kind !== 'favorite' && kind !== 'read') return fail('lore-lens/INVALID_INPUT', 'kind must be favorite or read');
         const ids: string[] = [];
         if (Array.isArray(params.ids)) {
-          for (const item of params.ids) if (typeof item === 'string' && item.trim() !== '') ids.push(item.trim());
+          for (const item of params.ids) {
+            if (typeof item === 'string' && item.trim() !== '') ids.push(item.trim().slice(0, 500));
+            if (ids.length >= 5000) break;
+          }
         }
         const single = str(params.id, 500);
         if (single !== undefined) ids.push(single);
         if (ids.length === 0) return fail('lore-lens/INVALID_INPUT', 'id or ids is required');
-        for (const id of ids) store.setFavorite(id, value);
+        store.setFlags(kind === 'read' ? 'read' : 'favorite', ids, value);
         return ok({ flags: store.getFlags(), ids });
+      }
+      case 'read.markAll': {
+        const mode = params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch' ? params.mode : undefined;
+        const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite' || params.readFilter === 'unread'
+          ? params.readFilter
+          : undefined;
+        const ids = await engine.listMatchingIds({
+          ...(mode === undefined ? {} : { mode }),
+          query: str(params.query, 4000) ?? '',
+          ...(str(params.list, 160) === undefined ? {} : { list: str(params.list, 160)! }),
+          ...(readFilter === undefined ? {} : { readFilter }),
+          ...(typeof params.savedViewId === 'string' ? { savedViewId: params.savedViewId } : {}),
+        });
+        store.setFlags('read', ids, true);
+        return ok({ flags: store.getFlags(), count: ids.length });
       }
       case 'views.list': {
         return ok(store.listViews());
@@ -211,7 +229,7 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
           ...(typeof params.id === 'string' && params.id.trim() !== '' ? { id: params.id.trim() } : {}),
           name,
           scope: typeof params.scope === 'string' ? params.scope.slice(0,120) : undefined,
-          readFilter: ['all','favorite','patch'].includes(String(params.readFilter)) ? params.readFilter as import('../shared/types.js').UiPrefs['readFilter'] : undefined,
+          readFilter: ['all','favorite','patch','unread'].includes(String(params.readFilter)) ? params.readFilter as import('../shared/types.js').UiPrefs['readFilter'] : undefined,
           query,
           ...(mode === undefined ? {} : { mode }),
         });

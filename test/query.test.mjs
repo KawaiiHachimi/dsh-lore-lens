@@ -39,6 +39,9 @@ test('advanced query syntax supports fields, negation and boolean operators', ()
   assert.equal(evaluateQuery(parseQuery('NOT (list:amd-gfx)'), mail, ctx()), false);
   assert.equal(evaluateQuery(parseQuery('list:amd-gfx "power management"'), mail, ctx()), true);
   assert.equal(evaluateQuery(parseQuery('is:favorite'), mail, ctx({ isFavorite: () => true })), true);
+  assert.equal(evaluateQuery(parseQuery('is:unread'), mail, ctx({ isRead: () => false })), true);
+  assert.equal(evaluateQuery(parseQuery('is:unread'), mail, ctx({ isRead: () => true })), false);
+  assert.equal(evaluateQuery(parseQuery('is:read'), mail, ctx({ isRead: () => true })), true);
   assert.equal(evaluateQuery(parseQuery('since:1d'), mail, ctx()), false);
 });
 

@@ -316,6 +316,18 @@
 .kp-subject strong {
   font-weight: 550;
 }
+.kp-unread-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
+.kp-mail-row[data-unread='true'] .kp-subject strong {
+  font-weight: 650;
+}
 .kp-row-preview {
   display: -webkit-box;
   -webkit-box-orient: vertical;

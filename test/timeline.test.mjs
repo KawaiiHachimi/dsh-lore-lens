@@ -72,17 +72,17 @@ test('related mail uses references, linked versions and files; ignores author al
   );
   assert(!searchTerms(seed, ['fabricated', 'amdgpu_pm']).includes('fabricated'));
 });
-test('legacy views drop tracking terms while preserving the remaining boolean expression', () => {
-  assert.equal(migrateMailboxFilter('unread'), 'all');
+test('legacy views preserve read terms and the remaining boolean expression', () => {
+  assert.equal(migrateMailboxFilter('unread'), 'unread');
   assert.equal(migrateMailboxFilter('favorite'), 'favorite');
-  assert.equal(migrateQuery('NOT is:read'), '');
+  assert.equal(migrateQuery('NOT is:read'), 'NOT is:read');
   assert.equal(migrateQuery('"is:unread"'), '"is:unread"');
   const q = parseQuery(migrateQuery('(author:Sam OR author:Kim) AND -is:read AND type:patch'));
   const check = (name, isPatch) =>
     evaluateQuery(
       q,
       { ...seed, fromName: name, fromEmail: 's@x', type: isPatch ? 'patch' : 'discuss', isPatch },
-      { now, isFavorite: () => false },
+      { now, isFavorite: () => false, isRead: () => false },
     );
   assert(check('Kim', true));
   assert(!check('Kim', false));
