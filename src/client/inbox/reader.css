@@ -1782,7 +1782,7 @@
   left: 3px;
   width: 1px;
   border-radius: 1px;
-  background: var(--line);
+  background: transparent;
 }
 .kp-tree-divider:hover::after,
 .kp-tree-divider:focus-visible::after {
