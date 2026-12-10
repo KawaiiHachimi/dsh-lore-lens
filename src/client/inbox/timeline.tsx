@@ -374,7 +374,7 @@ export function Timeline({ data, lists, language, locale, budget, t, open }: Pro
             }
           }}
         >
-          <Markdown text={answer} />
+          <Markdown text={answer} citations citationTitle={() => t('打开来源邮件', 'Open source mail')} />
         </div>
       )}
       {!!items.length && (

@@ -207,7 +207,31 @@ export function AnalysisView({
                     }
                   }}
                 >
-                  <Markdown text={turn.answer} />
+                  <Markdown
+                    text={turn.answer}
+                    citations
+                    citationTitle={(citation) => {
+                      if (citation.anchor?.kind === 'P') {
+                        return t(
+                          `跳转到段落 P${citation.anchor.value}`,
+                          `Jump to paragraph P${citation.anchor.value}`,
+                        );
+                      }
+                      if (citation.anchor?.kind === 'L') {
+                        return t(
+                          `跳转到文件第 ${citation.anchor.value} 行`,
+                          `Jump to file line ${citation.anchor.value}`,
+                        );
+                      }
+                      const key = normalizeCitationId(citation.id);
+                      const source =
+                        turn.sources.find((item) => normalizeCitationId(item.id) === key) ??
+                        evidence.find((item) => normalizeCitationId(item.id) === key);
+                      return source
+                        ? t(`打开来源：${source.title}`, `Open source: ${source.title}`)
+                        : t('打开来源', 'Open source');
+                    }}
+                  />
                 </div>
               )}
               {turn.status === 'busy' && (
