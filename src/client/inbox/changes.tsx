@@ -304,7 +304,8 @@ export function Changes({
               disabled={!hunk}
               onClick={() => jump(hunk - 1)}
               aria-label={t('上一改动块', 'Previous hunk')}
-              title={t('上一改动块', 'Previous hunk')}
+              data-tooltip={t('上一改动块', 'Previous hunk')}
+              data-tooltip-align="start"
             >
               ↑
             </button>
@@ -315,7 +316,8 @@ export function Changes({
               disabled={hunk === file.hunks.length - 1}
               onClick={() => jump(hunk + 1)}
               aria-label={t('下一改动块', 'Next hunk')}
-              title={t('下一改动块', 'Next hunk')}
+              data-tooltip={t('下一改动块', 'Next hunk')}
+              data-tooltip-align="start"
             >
               ↓
             </button>
@@ -323,10 +325,10 @@ export function Changes({
         )}
         <span className="kp-flex" />
         {mode === 'split' && (
-          <button
-            className="kp-wrap-control"
-            aria-label={t('自动换行', 'Wrap lines')}
-            title={t('自动换行', 'Wrap lines')}
+        <button
+          className="kp-wrap-control"
+          aria-label={t('自动换行', 'Wrap lines')}
+          data-tooltip={t('自动换行', 'Wrap lines')}
             aria-pressed={wrap}
             onClick={() => {
               writeLocal('diff-wrap', !wrap);
@@ -339,20 +341,20 @@ export function Changes({
         )}
         <button
           aria-label={layoutAction}
-          title={layoutAction}
+          data-tooltip={layoutAction}
           onClick={() => setMode(mode === 'split' ? 'unified' : 'split')}
         >
           <Icon name={mode === 'split' ? 'split' : 'unified'} />
         </button>
         <button
-          title={t('复制文件路径', 'Copy file path')}
+          data-tooltip={t('复制文件路径', 'Copy file path')}
           aria-label={t('复制文件路径', 'Copy file path')}
           onClick={() => void copyReference(file.path)}
         >
           <Icon name="copy" />
         </button>
         <button
-          title={t('导出补丁', 'Export patch')}
+          data-tooltip={t('导出补丁', 'Export patch')}
           aria-label={t('导出补丁', 'Export patch')}
           onClick={() =>
             downloadText(exportName(mail, 'patch'), mail.patch.diffText || mail.bodyText, 'text/x-patch')

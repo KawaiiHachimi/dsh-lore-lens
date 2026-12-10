@@ -258,7 +258,7 @@ export function Versions({
                 <button
                   type="button"
                   aria-pressed={layout === 'unified'}
-                  title={t('单列差异', 'Unified diff')}
+                  data-tooltip={t('单列差异', 'Unified diff')}
                   aria-label={t('单列差异', 'Unified diff')}
                   onClick={() => {
                     setLayout('unified');
@@ -270,7 +270,7 @@ export function Versions({
                 <button
                   type="button"
                   aria-pressed={layout === 'split'}
-                  title={t('双列差异', 'Side-by-side diff')}
+                  data-tooltip={t('双列差异', 'Side-by-side diff')}
                   aria-label={t('双列差异', 'Side-by-side diff')}
                   onClick={() => {
                     setLayout('split');

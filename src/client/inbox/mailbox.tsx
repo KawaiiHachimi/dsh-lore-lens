@@ -566,7 +566,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           <summary
             className="kp-tool kp-more-toggle"
             aria-label={moreLabel}
-            title={moreLabel}
+            data-tooltip={moreLabel}
           >
             <Icon name="more" />
             {(box.syncing || hasSyncFailure) && (

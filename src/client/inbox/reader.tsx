@@ -71,7 +71,7 @@ function RawMessage({
       <div className="kp-tools kp-raw-tools" role="group" aria-label={t('原信操作', 'Message actions')}>
         <button
           aria-label={t('复制邮件 ID', 'Copy Message-ID')}
-          title={t('复制邮件 ID', 'Copy Message-ID')}
+          data-tooltip={t('复制邮件 ID', 'Copy Message-ID')}
           onClick={() => copy(id)}
         >
           <Icon name="hash" size={14} />
@@ -79,7 +79,7 @@ function RawMessage({
         </button>
         <button
           aria-label={t('复制 Lore 链接', 'Copy Lore link')}
-          title={t('复制 Lore 链接', 'Copy Lore link')}
+          data-tooltip={t('复制 Lore 链接', 'Copy Lore link')}
           onClick={() => copy('https://lore.kernel.org/all/' + encodeURIComponent(id) + '/')}
         >
           <Icon name="link" size={14} />
@@ -87,7 +87,7 @@ function RawMessage({
         </button>
         <button
           aria-label={t('复制原信', 'Copy original')}
-          title={t('复制原信', 'Copy original')}
+          data-tooltip={t('复制原信', 'Copy original')}
           disabled={!raw?.available}
           onClick={() => raw && copy(raw.raw)}
         >
@@ -96,7 +96,7 @@ function RawMessage({
         </button>
         <button
           aria-label={t('导出 .eml', 'Export .eml')}
-          title={t('导出 .eml', 'Export .eml')}
+          data-tooltip={t('导出 .eml', 'Export .eml')}
           disabled={!raw?.available}
           onClick={() => raw && downloadText(filename, raw.raw, 'message/rfc822')}
         >
@@ -424,7 +424,7 @@ export function Reader({
               className="kp-header-toggle"
               aria-expanded={headersOpen}
               aria-controls={headersId}
-              title={headersOpen ? t('收起收发信息', 'Hide message details') : t('展开收发信息', 'Show message details')}
+              data-tooltip={headersOpen ? t('收起收发信息', 'Hide message details') : t('展开收发信息', 'Show message details')}
               onClick={() => setHeadersOpen(!headersOpen)}
             >
               <span>{title || t('正在打开邮件…', 'Opening message…')}</span>
@@ -491,7 +491,7 @@ export function Reader({
             <a
               className="kp-tool"
               aria-label={t('在 Lore 打开', 'Open on Lore')}
-              title={t('在 Lore 打开', 'Open on Lore')}
+              data-tooltip={t('在 Lore 打开', 'Open on Lore')}
               href={'https://lore.kernel.org/all/' + encodeURIComponent(id) + '/'}
               target="_blank"
               rel="noopener noreferrer"
@@ -517,7 +517,6 @@ export function Reader({
               disabled={!data && key !== 'letter'}
               className="kp-view-button"
               aria-label={count ? label + ' (' + count + ')' : label}
-              title={label}
               aria-pressed={tab === key}
               onClick={() => setTab(key)}
             >

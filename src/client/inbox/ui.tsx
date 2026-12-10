@@ -123,7 +123,7 @@ export function Tool({
       type={type}
       className={'kp-tool' + (className ? ' ' + className : '')}
       aria-label={count ? label + ' (' + count + ')' : label}
-      title={count ? label + ' (' + count + ')' : label}
+      data-tooltip={count ? label + ' (' + count + ')' : label}
       aria-pressed={active}
       aria-expanded={expanded}
       disabled={disabled}

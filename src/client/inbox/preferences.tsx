@@ -195,7 +195,7 @@ export function Preferences({
                   <Icon name="inbox" />
                   <span>{list}</span>
                   <button
-                    title={t('移除订阅 ', 'Remove ') + list}
+                    data-tooltip={t('移除订阅 ', 'Remove ') + list}
                     aria-label={t('移除订阅 ', 'Remove ') + list}
                     onClick={() =>
                       update(
@@ -572,7 +572,7 @@ export function Filters({ box, t, close }: Props) {
                   {v.name}
                 </button>
                 <button
-                  title={t('删除视图', 'Delete view')}
+                  data-tooltip={t('删除视图', 'Delete view')}
                   aria-label={t('删除视图 ', 'Delete view ') + v.name}
                   onClick={async () => {
                     try {
