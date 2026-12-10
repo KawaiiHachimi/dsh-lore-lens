@@ -1,6 +1,13 @@
 import type { ParsedMail } from '../../shared/types.js';
 export type Block = { kind: 'prose' | 'quote' | 'code' | 'list' | 'signature' | 'changelog'; text: string };
 
+const DIFFSTAT_LINE = /^\s+\S.*\|\s+(?:Bin\s+)?\d+(?:\.\d+)?(?:\s+[+-]+)?\s*$/;
+const DIFFSTAT_SUMMARY = /^\s*\d+\s+files?\s+changed/;
+const DIFFSTAT_MODE = /^\s*(?:create|delete) mode \d{6}\s+\S+/;
+function isDiffstatLine(line: string): boolean {
+  return DIFFSTAT_LINE.test(line) || DIFFSTAT_SUMMARY.test(line) || DIFFSTAT_MODE.test(line);
+}
+
 export function letterBlocks(mail: ParsedMail): Block[] {
   const all = mail.bodyText.replace(/\r\n?/g, '\n');
   const content = mail.patch.files.length ? all.split(/^(?:diff --git |--- a\/)/m)[0] : all;
@@ -25,6 +32,7 @@ export function letterBlocks(mail: ParsedMail): Block[] {
     let kind: Block['kind'] = 'prose';
     if (/^>/.test(line)) kind = 'quote';
     else if (/^[\w-]+-by:|^Fixes:|^Link:/.test(line)) kind = 'signature';
+    else if (isDiffstatLine(line)) kind = 'code';
     else if (
       /^(?:Changes? (?:since|in|from|for|to) v?\d|(?:v\d+\s*[-→>]+\s*)?v\d+\s*[:：]|Changes?:\s*$)/i.test(
         line.trim(),
