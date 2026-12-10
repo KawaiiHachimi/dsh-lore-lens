@@ -611,7 +611,27 @@ export function Reader({
                 items={revisions}
                 compareFrom={compareFrom}
                 t={t}
-                select={select}
+                select={(revisionId, revisionTitle, revision) =>
+                  select(
+                    revisionId,
+                    revisionTitle,
+                    revision
+                      ? {
+                          key: revision.id,
+                          id: revision.id,
+                          list: summary?.list || row.list,
+                          title: revision.subject,
+                          author: revision.author,
+                          date: revision.date,
+                          type: 'patch',
+                          ...(revision.version === undefined ? {} : { version: revision.version }),
+                          ...(revision.total === undefined ? {} : { parts: revision.total }),
+                          memberIds: [revision.id],
+                          replies: 0,
+                        }
+                      : undefined,
+                  )
+                }
                 original={() => {
                   setTab('letter');
                   requestAnimationFrame(() =>

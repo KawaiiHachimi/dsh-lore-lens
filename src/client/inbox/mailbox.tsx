@@ -197,13 +197,18 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     const id = activeId?.toLowerCase();
     const exact = rows.findIndex((r) => r.id.toLowerCase() === id);
     if (exact !== -1) return { rows, current: exact };
-    const parent = seriesRow && id ? rows.findIndex((r) => r.memberIds?.some((member) => member.toLowerCase() === id)) : -1;
-    const anchor = parent >= 0 ? parent : rows.findIndex((r) => r.key === root?.key);
+    const member =
+      id !== undefined
+        ? rows.findIndex((r) => r.memberIds?.some((member) => member.toLowerCase() === id))
+        : -1;
+    const parent = seriesRow ? member : -1;
+    const anchor = parent >= 0 ? parent : seriesRow && member >= 0 ? member : rows.findIndex((r) => r.key === root?.key);
     if (seriesRow && anchor >= 0) {
       const expanded = rows.slice();
       expanded.splice(anchor + 1, 0, seriesRow);
       return { rows: expanded, current: anchor + 1, nested: seriesRow };
     }
+    if (!seriesRow && member >= 0) return { rows, current: member };
     return { rows, current: anchor };
   }, [visibleRows, activeId, root?.key, seriesRow]);
   const followSeries = useRef(false);
@@ -262,6 +267,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     noticeTimer.current = setTimeout(() => setNotice(''), 3000);
   }, []);
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
+  const lastActiveId = useRef(activeId);
   useLayoutEffect(() => {
     savedPosition.current = positions.current.get(box.listKey) ?? 0;
     setCursor(0);
@@ -278,7 +284,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     }
   }, [box.rows, box.listKey, box.loadedKey]);
   useLayoutEffect(() => {
-    if ((!seriesRow && !followSeries.current) || listing.current < 0) return;
+    const changed = activeId !== lastActiveId.current;
+    lastActiveId.current = activeId;
+    if (!changed && !seriesRow && !followSeries.current) return;
+    if (listing.current < 0) return;
     setCursor(listing.current);
     const container = list.current;
     const el = container?.querySelector<HTMLElement>('[data-index="' + listing.current + '"]');

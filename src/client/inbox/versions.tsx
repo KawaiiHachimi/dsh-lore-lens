@@ -116,7 +116,7 @@ export function Versions({
   items: RevisionsView['items'];
   compareFrom?: string;
   t: Translate;
-  select: (id: string, title?: string) => void;
+    select: (id: string, title?: string, revision?: RevisionsView['items'][number]) => void;
   original: () => void;
   onSearchVersions?: () => Promise<{
     hits: number;
@@ -266,7 +266,7 @@ export function Versions({
             key={r.id}
             disabled={r.id === mail.id}
             aria-current={r.id === mail.id}
-            onClick={() => select(r.id, r.subject)}
+            onClick={() => select(r.id, r.subject, r)}
           >
             <code>v{r.version ?? '?'}</code>
             <span>{r.subject}</span>
