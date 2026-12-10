@@ -762,7 +762,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             }
           }}
         >
-          <Icon name={aiOpen ? 'ideaOn' : 'idea'} size={16} />
+          <Icon name="sparkles" size={16} />
           <span>{t('AI 解读', 'AI reader')}</span>
         </button>
       </header>

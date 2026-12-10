@@ -166,7 +166,7 @@ export function AnalysisView({
     <>
       <header className="kp-section-head">
         <h3>
-          <Icon name={initial.action === 'translate' ? 'translate' : 'idea'} />
+          <Icon name={initial.action === 'translate' ? 'translate' : 'sparkles'} />
           {initial.action === 'translate' ? t('邮件译文', 'Translation') : t('AI 解读', 'AI reader')}
         </h3>
         <span className="kp-flex" />

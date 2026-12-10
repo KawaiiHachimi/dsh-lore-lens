@@ -2546,9 +2546,6 @@
   border-color: var(--accent);
   color: var(--accent);
 }
-.kp-bar .kp-ai-toggle[aria-expanded='true'] svg {
-  fill: color-mix(in srgb, #f2b73b 65%, transparent);
-}
 @container kp-workspace (max-width:460px) {
   .kp-bar .kp-ai-toggle span {
     display: none;
