@@ -7,6 +7,7 @@ import { mailGetResultFromEngine, type SyncEngine } from './sync/engine.js';
 import { isAbortLike, ProviderError } from './providers/types.js';
 import { listAvailableModels } from './ai/service.js';
 import { normalizeMsgIdKey } from './mail/encoding.js';
+import { openInFileManager } from './open-path.js';
 
 export interface RpcDeps {
   ctx: any;
@@ -341,6 +342,17 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
         }
         await store.clearCache(scope);
         return ok({ scope, cache: await store.cacheStats(), sync: engine.status() });
+      }
+      case 'data.open': {
+        try {
+          await openInFileManager(store.dataDir);
+          return ok({ path: store.dataDir });
+        } catch (error) {
+          return fail(
+            'lore-lens/open-failed',
+            error instanceof Error ? error.message : String(error),
+          );
+        }
       }
       case 'mail.series': {
         const id = str(params.id, 500);

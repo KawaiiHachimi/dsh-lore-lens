@@ -1383,6 +1383,8 @@
 }
 .kp-dialog > div {
   padding: 20px 22px;
+  max-height: 82vh;
+  overflow-y: auto;
 }
 .kp-dialog header,
 .kp-dialog footer {
@@ -1450,7 +1452,11 @@
   font: 11px/1.6 var(--mono);
   text-align: center;
 }
-.kp-cache-dir {
+.kp .kp-cache-dir {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
   margin: 0;
   padding: 8px 10px;
   border: 1px solid var(--line);
@@ -1458,7 +1464,17 @@
   background: var(--tint);
   color: var(--muted);
   font: 11px/1.5 var(--mono);
+  text-align: left;
+}
+.kp .kp-cache-dir span {
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+.kp .kp-cache-dir:hover:not(:disabled),
+.kp .kp-cache-dir:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--soft);
 }
 .kp-cache-stats {
   display: grid;

@@ -44,6 +44,7 @@ export function Preferences({
   const [models, setModels] = useState<ModelListResult>();
   const [cache, setCache] = useState<CacheStats>();
   const [clearing, setClearing] = useState<'ai' | 'mails' | 'all'>();
+  const [openingDir, setOpeningDir] = useState(false);
   const [prompts, setPrompts] = useState<FollowUpPromptPreset[]>(() =>
     (box.settings.followUpPrompts ?? defaultFollowUpPrompts(t)).map((prompt) => ({ ...prompt })),
   );
@@ -181,6 +182,17 @@ export function Preferences({
       setError(message(e, t));
     } finally {
       setClearing(undefined);
+    }
+  }
+  async function openDataDirectory() {
+    setOpeningDir(true);
+    setError('');
+    try {
+      await rpc('data.open');
+    } catch (e) {
+      setError(message(e, t));
+    } finally {
+      setOpeningDir(false);
     }
   }
   return (
@@ -635,7 +647,19 @@ export function Preferences({
           <>
             {cache ? (
               <>
-                <p className="kp-cache-dir" title={cache.dataDir}>{cache.dataDir}</p>
+                <button
+                  type="button"
+                  className="kp-cache-dir"
+                  disabled={openingDir}
+                  data-tooltip={t('在文件管理器中打开', 'Open in file manager')}
+                  aria-label={
+                    t('在文件管理器中打开 ', 'Open in file manager: ') + cache.dataDir
+                  }
+                  onClick={() => void openDataDirectory()}
+                >
+                  <Icon name="files" size={14} />
+                  <span>{cache.dataDir}</span>
+                </button>
                 <dl className="kp-cache-stats">
                   <div>
                     <dt>{t('邮件索引', 'Indexed mail')}</dt>
