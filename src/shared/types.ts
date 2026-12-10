@@ -39,6 +39,7 @@ export interface Settings {
   aiProvider: string;
   aiModel: string;
   aiLanguage: 'zh' | 'en' | 'auto';
+  aiReasoningEffort: 'low' | 'medium' | 'high';
   aiContextBudget: number;
 }
 

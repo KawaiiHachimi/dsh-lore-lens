@@ -91,6 +91,7 @@ export function defaultSettings() {
         aiProvider: '',
         aiModel: '',
         aiLanguage: 'auto',
+        aiReasoningEffort: 'low',
         aiContextBudget: 24_000,
     };
 }
@@ -181,6 +182,9 @@ export function sanitizeSettingsInput(input, current) {
         next.aiModel = input.aiModel.trim();
     if (input.aiLanguage === 'auto' || input.aiLanguage === 'zh' || input.aiLanguage === 'en')
         next.aiLanguage = input.aiLanguage;
+    if (input.aiReasoningEffort === 'low' || input.aiReasoningEffort === 'medium' || input.aiReasoningEffort === 'high') {
+        next.aiReasoningEffort = input.aiReasoningEffort;
+    }
     if (input.aiContextBudget !== undefined)
         next.aiContextBudget = Math.round(clampNumber(input.aiContextBudget, 4_000, 200_000, base.aiContextBudget));
     if (next.primarySource === 'lore-nntp' && next.fallbackSource === 'lore-nntp')

@@ -264,6 +264,17 @@ export function Preferences({
                 ))}
               </select>
             </label>
+            <label>
+              {t('思考强度', 'Reasoning effort')}
+              <select
+                value={draft.aiReasoningEffort}
+                onChange={(e) => update('aiReasoningEffort', e.target.value as Settings['aiReasoningEffort'])}
+              >
+                <option value="low">{t('低（默认，更快）', 'Low (default, faster)')}</option>
+                <option value="medium">{t('中', 'Medium')}</option>
+                <option value="high">{t('高', 'High')}</option>
+              </select>
+            </label>
             <label className="kp-check">
               <input
                 type="checkbox"

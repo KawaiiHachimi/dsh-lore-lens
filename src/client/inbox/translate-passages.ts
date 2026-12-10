@@ -28,7 +28,7 @@ export async function* translatePassages(
     let answer = '', failure = '';
     await streamAi({
       mailId, action: 'translate', scope: 'selection', language, selectionText: batch.join('\n\n'),
-      question: 'Translate each numbered passage under USER SELECTED CODE/TEXT, including quoted correspondence. Adjacent passages may continue the same sentence. Preserve the original order, line breaks, indentation, list markers and technical identifiers. Return exactly one [[Pn]] and its translation per passage. The page restores quote prefixes and formatting. Do not add quote markers, Markdown, explanations or original text alongside the translation.',
+      question: 'Output exactly one [[Pn]] marker and its translation for each passage, in order. Do not add explanations or original text.',
     }, {
       onDelta: (s) => { answer += s; },
       onError: (e) => { failure = e.message || t('翻译失败', 'Translation failed'); },
