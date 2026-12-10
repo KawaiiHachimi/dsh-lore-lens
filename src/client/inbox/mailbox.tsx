@@ -785,6 +785,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                     tabIndex={index === Math.min(cursor, listing.rows.length - 1) ? 0 : -1}
                     onFocus={() => setCursor(index)}
                     className="kp-mail-row"
+                    data-kind={row.type}
                     data-series-child={nested || undefined}
                     data-unread={unread || undefined}
                     aria-current={listing.current === index}

@@ -318,11 +318,11 @@
 }
 .kp-unread-dot {
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 5px;
+  width: 5px;
+  height: 5px;
+  margin-inline-end: 4px;
   border-radius: 50%;
-  background: var(--accent);
+  background: color-mix(in srgb, var(--kind, var(--accent)) 80%, #171b20);
   vertical-align: middle;
 }
 .kp-mail-row[data-unread='true'] .kp-subject strong {
@@ -1693,25 +1693,32 @@
   }
 }
 
-.kp-kind-label[data-kind='patch'] {
+.kp-kind-label[data-kind='patch'],
+.kp-mail-row[data-kind='patch'] {
   --kind: #335e9a;
 }
-.kp-kind-label[data-kind='discuss'] {
+.kp-kind-label[data-kind='discuss'],
+.kp-mail-row[data-kind='discuss'] {
   --kind: #744b91;
 }
-.kp-kind-label[data-kind='review'] {
+.kp-kind-label[data-kind='review'],
+.kp-mail-row[data-kind='review'] {
   --kind: #3c6850;
 }
-.kp-kind-label[data-kind='rfc'] {
+.kp-kind-label[data-kind='rfc'],
+.kp-mail-row[data-kind='rfc'] {
   --kind: #875715;
 }
-.kp-kind-label[data-kind='pull'] {
+.kp-kind-label[data-kind='pull'],
+.kp-mail-row[data-kind='pull'] {
   --kind: #1b685e;
 }
-.kp-kind-label[data-kind='bug'] {
+.kp-kind-label[data-kind='bug'],
+.kp-mail-row[data-kind='bug'] {
   --kind: #98434c;
 }
-.kp-kind-label[data-kind='ci'] {
+.kp-kind-label[data-kind='ci'],
+.kp-mail-row[data-kind='ci'] {
   --kind: #475f74;
 }
 @media (forced-colors: active) {
