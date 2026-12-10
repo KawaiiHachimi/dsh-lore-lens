@@ -465,6 +465,22 @@ export function Reader({
               active={read}
               onClick={() => void box.markRead(id, !read)}
             />
+            <Tool
+              icon="hash"
+              label={t('复制 Message-ID', 'Copy Message-ID')}
+              onClick={async () => {
+                const ok = await copyText(id);
+                notify(ok ? t('已复制 Message-ID', 'Message-ID copied') : t('复制失败', 'Copy failed'));
+              }}
+            />
+            <Tool
+              icon="link"
+              label={t('复制 Lore 链接', 'Copy Lore link')}
+              onClick={async () => {
+                const ok = await copyText('https://lore.kernel.org/all/' + encodeURIComponent(id) + '/');
+                notify(ok ? t('已复制链接', 'Link copied') : t('复制失败', 'Copy failed'));
+              }}
+            />
             <a
               className="kp-tool"
               aria-label={t('在 Lore 打开', 'Open on Lore')}
@@ -589,6 +605,7 @@ export function Reader({
                 <Changes
                   mail={mail}
                   t={t}
+                  notify={notify}
                   path={focusPath}
                   selectPath={setFocusPath}
                   lineJump={lineJump}
@@ -635,7 +652,7 @@ export function Reader({
           <h3>{review.mail.subject}</h3>
           <div className="kp-diff-view">
             <Changes mail={review.mail} path={reviewPath} selectPath={setReviewPath} mode={mode} setMode={setMode}
-              t={t} lineJump={review.location} />
+              notify={notify} t={t} lineJump={review.location} />
           </div>
         </div>
       )}

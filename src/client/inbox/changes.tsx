@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DiffLine, DiffMode, ParsedMail } from '../../shared/types.js';
 import type { Translate } from '../i18n.js';
-import { downloadText } from '../api.js';
+import { copyText, downloadText } from '../api.js';
 import { DisclosureTitle, Icon } from './ui.js';
 import { exportName, readLocal, writeLocal } from './reading-state.js';
 
@@ -28,7 +28,17 @@ function pairChanges(lines: DiffLine[]) {
   flush();
   return rows;
 }
-function SplitHunk({ lines, wrap, t }: { lines: DiffLine[]; wrap: boolean; t: Translate }) {
+function SplitHunk({
+  lines,
+  wrap,
+  t,
+  onCopyLine,
+}: {
+  lines: DiffLine[];
+  wrap: boolean;
+  t: Translate;
+  onCopyLine: (line?: DiffLine) => void;
+}) {
   const pairs = useMemo(() => pairChanges(lines), [lines]);
   return (
     <table className="kp-paired-table" data-wrap={wrap}>
@@ -48,7 +58,18 @@ function SplitHunk({ lines, wrap, t }: { lines: DiffLine[]; wrap: boolean; t: Tr
             {[left, right].map((line, side) => (
               <td key={side} data-change={line?.type}>
                 <div className="kp-paired-line">
-                  <span>{side === 0 ? line?.oldNo : line?.newNo}</span>
+                  {line ? (
+                    <button
+                      type="button"
+                      className="kp-line-number"
+                      title={t('复制行引用', 'Copy line reference')}
+                      onClick={() => onCopyLine(line)}
+                    >
+                      {side === 0 ? line.oldNo : line.newNo}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
                   <code>
                     {line?.type === '-' ? '− ' : line?.type === '+' ? '+ ' : ''}
                     {line?.text}
@@ -70,6 +91,7 @@ export function Changes({
   lineJump,
   mode,
   setMode,
+  notify,
   t,
 }: {
   mail: ParsedMail;
@@ -78,6 +100,7 @@ export function Changes({
   selectPath: (path: string) => void;
   mode: DiffMode;
   setMode: (value: DiffMode) => void;
+  notify: (text: string) => void;
   t: Translate;
 }) {
   const files = mail.patch.files;
@@ -153,6 +176,14 @@ export function Changes({
     return () => cancelAnimationFrame(timer);
   }, [lineJump, file?.path, mode]);
   if (!file) return <p>{t('这封邮件没有附带文件差异。', 'This message contains no file diff.')}</p>;
+  const copyReference = async (value: string) => {
+    if (!value) return;
+    notify((await copyText(value)) ? t('已复制引用', 'Reference copied') : t('复制失败', 'Copy failed'));
+  };
+  const copyLine = (line?: DiffLine) => {
+    const lineNo = line?.newNo ?? line?.oldNo;
+    if (lineNo !== undefined) void copyReference(`${file.path}:${lineNo}`);
+  };
   let remaining = budget;
   const total = file.hunks.reduce((sum, hunk) => sum + hunk.lines.length, 0);
   return (
@@ -210,6 +241,13 @@ export function Changes({
           onClick={() => setMode(mode === 'split' ? 'unified' : 'split')}
         >
           <Icon name={mode === 'split' ? 'split' : 'unified'} />
+        </button>
+        <button
+          title={t('复制文件路径', 'Copy file path')}
+          aria-label={t('复制文件路径', 'Copy file path')}
+          onClick={() => void copyReference(file.path)}
+        >
+          <Icon name="copy" />
         </button>
         <button
           title={t('导出补丁', 'Export patch')}
@@ -304,14 +342,36 @@ export function Changes({
                 </DisclosureTitle>
                 <div className="kp-code-scroll">
                   {mode === 'split' ? (
-                    <SplitHunk lines={lines} wrap={wrap} t={t} />
+                    <SplitHunk lines={lines} wrap={wrap} t={t} onCopyLine={copyLine} />
                   ) : (
                     <table>
                       <tbody>
                         {lines.map((line, i) => (
                           <tr key={i} data-old-line={line.oldNo} data-new-line={line.newNo}>
-                            <th>{line.oldNo}</th>
-                            <th>{line.newNo}</th>
+                            <th>
+                              {line.oldNo !== undefined && (
+                                <button
+                                  type="button"
+                                  className="kp-line-number"
+                                  title={t('复制行引用', 'Copy line reference')}
+                                  onClick={() => void copyReference(`${file.path}:${line.oldNo}`)}
+                                >
+                                  {line.oldNo}
+                                </button>
+                              )}
+                            </th>
+                            <th>
+                              {line.newNo !== undefined && (
+                                <button
+                                  type="button"
+                                  className="kp-line-number"
+                                  title={t('复制行引用', 'Copy line reference')}
+                                  onClick={() => void copyReference(`${file.path}:${line.newNo}`)}
+                                >
+                                  {line.newNo}
+                                </button>
+                              )}
+                            </th>
                             <td data-change={line.type}>
                               {line.type} {line.text}
                             </td>
