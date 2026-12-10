@@ -106,6 +106,7 @@ export function Tool({
   expanded,
   disabled,
   count,
+  iconSize,
   type = 'button',
 }: {
   icon: Glyph;
@@ -116,6 +117,7 @@ export function Tool({
   expanded?: boolean;
   disabled?: boolean;
   count?: number;
+  iconSize?: number;
   type?: 'button' | 'submit';
 }) {
   return (
@@ -129,7 +131,7 @@ export function Tool({
       disabled={disabled}
       onClick={onClick}
     >
-      <Icon name={icon} filled={icon === 'star' && active} />
+      <Icon name={icon} size={iconSize} filled={icon === 'star' && active} />
       {count !== undefined && count > 0 && <small aria-hidden="true">{count}</small>}
     </button>
   );

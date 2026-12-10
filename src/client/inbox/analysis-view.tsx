@@ -238,7 +238,13 @@ export function AnalysisView({
                 <div className="kp-inline-state" role="status">
                   <span className="kp-spinner" />
                   {turn.answer ? t('正在生成…', 'Writing…') : t('等待模型回复…', 'Waiting for the model…')}
-                  <Tool icon="stop" label={t('停止', 'Stop')} onClick={stop} />
+                  <Tool
+                    icon="stop"
+                    iconSize={12}
+                    className="kp-inline-tool"
+                    label={t('停止', 'Stop')}
+                    onClick={stop}
+                  />
                 </div>
               )}
               {(turn.status === 'failed' || turn.status === 'stopped') && (
