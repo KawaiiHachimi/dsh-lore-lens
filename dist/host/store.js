@@ -196,6 +196,36 @@ export function sanitizeSettingsInput(input, current) {
     if (input.aiReasoningEffort === 'low' || input.aiReasoningEffort === 'medium' || input.aiReasoningEffort === 'high') {
         next.aiReasoningEffort = input.aiReasoningEffort;
     }
+    if ('followUpPrompts' in input) {
+        if (input.followUpPrompts === null) {
+            delete next.followUpPrompts;
+        }
+        else if (Array.isArray(input.followUpPrompts)) {
+            const scopes = new Set(['mail', 'patch', 'discuss', 'series', 'thread', 'file']);
+            const seen = new Set();
+            const prompts = [];
+            for (const item of input.followUpPrompts) {
+                if (!isRecord(item))
+                    continue;
+                const text = typeof item.text === 'string' ? item.text.trim().slice(0, 240) : '';
+                const scope = typeof item.scope === 'string' && scopes.has(item.scope)
+                    ? item.scope
+                    : undefined;
+                if (text === '' || scope === undefined)
+                    continue;
+                let id = typeof item.id === 'string' && item.id.trim() !== ''
+                    ? item.id.trim().slice(0, 80)
+                    : `prompt-${prompts.length + 1}`;
+                while (seen.has(id))
+                    id = `${id.slice(0, 70)}-${prompts.length + 1}`;
+                seen.add(id);
+                prompts.push({ id, scope, text, visible: item.visible !== false });
+                if (prompts.length >= 100)
+                    break;
+            }
+            next.followUpPrompts = prompts;
+        }
+    }
     if (input.aiContextBudget !== undefined)
         next.aiContextBudget = Math.round(clampNumber(input.aiContextBudget, 4_000, 200_000, base.aiContextBudget));
     if (next.primarySource === 'lore-nntp' && next.fallbackSource === 'lore-nntp')

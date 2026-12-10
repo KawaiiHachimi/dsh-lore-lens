@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type {
   BootstrapData,
   CacheStats,
+  FollowUpPromptPreset,
+  FollowUpPromptScope,
   ModelListResult,
   ProviderProbe,
   Settings,
@@ -10,6 +12,7 @@ import type {
 } from '../../shared/types.js';
 import { rpc } from '../api.js';
 import { splitFilter, filterQuery, userViews, writeLocal } from './reading-state.js';
+import { defaultFollowUpPrompts } from './follow-up-defaults.js';
 import { formatBytes, type Translate } from '../i18n.js';
 import { DisclosureTitle, Dialog, Icon, message } from './ui.js';
 import type { Mailbox } from './mailbox.js';
@@ -29,7 +32,7 @@ export function Preferences({
   close,
 }: Props) {
   const [draft, setDraft] = useState(box.settings);
-  const [tab, setTab] = useState<'archives' | 'reading' | 'network' | 'storage'>('archives');
+  const [tab, setTab] = useState<'archives' | 'reading' | 'prompts' | 'network' | 'storage'>('archives');
   const [name, setName] = useState('');
   const [chosenArchive, setChosenArchive] = useState('');
   const candidates = knownLists.filter((id) => !draft.watchedLists.includes(id) &&
@@ -41,6 +44,20 @@ export function Preferences({
   const [models, setModels] = useState<ModelListResult>();
   const [cache, setCache] = useState<CacheStats>();
   const [clearing, setClearing] = useState<'ai' | 'mails' | 'all'>();
+  const [prompts, setPrompts] = useState<FollowUpPromptPreset[]>(() =>
+    (box.settings.followUpPrompts ?? defaultFollowUpPrompts(t)).map((prompt) => ({ ...prompt })),
+  );
+  const [newPromptScope, setNewPromptScope] = useState<FollowUpPromptScope>('mail');
+  const [newPromptText, setNewPromptText] = useState('');
+  const scopeLabels: Record<FollowUpPromptScope, [string, string]> = {
+    mail: ['通用邮件', 'Mail'],
+    patch: ['补丁邮件', 'Patch'],
+    discuss: ['讨论邮件', 'Discussion'],
+    series: ['补丁系列', 'Patch series'],
+    thread: ['讨论串', 'Thread'],
+    file: ['代码文件', 'File'],
+  };
+  const scopeOrder: FollowUpPromptScope[] = ['mail', 'patch', 'discuss', 'series', 'thread', 'file'];
   useEffect(() => {
     if (tab !== 'reading') return;
     const controller = new AbortController();
@@ -67,6 +84,13 @@ export function Preferences({
   }, [tab]);
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
+  function addNewPrompt() {
+    const text = newPromptText.trim();
+    if (text === '') return;
+    const id = 'custom-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    setPrompts((prev) => [...prev, { id, scope: newPromptScope, text, visible: true }]);
+    setNewPromptText('');
+  }
   function add(value: string) {
     const id = value.trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9._+-]*$/.test(id)) {
@@ -88,7 +112,12 @@ export function Preferences({
     setBusy(true);
     setError('');
     try {
-      const r = await rpc<{ settings: Settings }>('settings.update', { settings: draft });
+      const followUpPrompts = prompts
+        .map((prompt) => ({ ...prompt, text: prompt.text.trim() }))
+        .filter((prompt) => prompt.text !== '');
+      const r = await rpc<{ settings: Settings }>('settings.update', {
+        settings: { ...draft, followUpPrompts },
+      });
       box.applySettings(r.settings);
       close();
     } catch (e) {
@@ -139,6 +168,7 @@ export function Preferences({
           [
             ['archives', t('订阅', 'Subscriptions')],
             ['reading', t('阅读', 'Reading')],
+            ['prompts', t('追问预设', 'Suggestions')],
             ['network', t('连接', 'Connection')],
             ['storage', t('数据', 'Data')],
           ] as const
@@ -385,6 +415,101 @@ export function Preferences({
                 {probe && <p role="status">{probe}</p>}
               </div>
             </details>
+          </>
+        )}
+        {tab === 'prompts' && (
+          <>
+            <div className="kp-prompt-add">
+              <select
+                aria-label={t('追问分类', 'Prompt category')}
+                value={newPromptScope}
+                onChange={(e) => setNewPromptScope(e.target.value as FollowUpPromptScope)}
+              >
+                {scopeOrder.map((scope) => (
+                  <option key={scope} value={scope}>{t(...scopeLabels[scope])}</option>
+                ))}
+              </select>
+              <input
+                value={newPromptText}
+                maxLength={240}
+                aria-label={t('新的追问内容', 'New prompt text')}
+                placeholder={t('输入新的追问…', 'Enter a new follow-up question…')}
+                onChange={(e) => setNewPromptText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && newPromptText.trim()) {
+                    e.preventDefault();
+                    addNewPrompt();
+                  }
+                }}
+              />
+              <button type="button" disabled={!newPromptText.trim()} onClick={addNewPrompt}>
+                {t('添加', 'Add')}
+              </button>
+            </div>
+            <div className="kp-prompt-groups">
+              {scopeOrder.map((scope) => {
+                const group = prompts.filter((prompt) => prompt.scope === scope);
+                return (
+                  <section className="kp-prompt-group" key={scope}>
+                    <h4>
+                      {t(...scopeLabels[scope])}
+                      <small>{group.filter((prompt) => prompt.visible).length}/{group.length}</small>
+                    </h4>
+                    {group.length === 0 && (
+                      <p className="kp-muted">{t('暂无预设', 'No prompts')}</p>
+                    )}
+                    {group.map((prompt) => (
+                      <div className="kp-prompt-row" key={prompt.id}>
+                        <input
+                          type="checkbox"
+                          checked={prompt.visible}
+                          aria-label={t('显示该追问', 'Show this prompt')}
+                          onChange={(e) =>
+                            setPrompts((prev) =>
+                              prev.map((item) =>
+                                item.id === prompt.id ? { ...item, visible: e.target.checked } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <input
+                          value={prompt.text}
+                          maxLength={240}
+                          aria-label={t('追问内容', 'Prompt text')}
+                          onChange={(e) =>
+                            setPrompts((prev) =>
+                              prev.map((item) =>
+                                item.id === prompt.id ? { ...item, text: e.target.value } : item,
+                              ),
+                            )
+                          }
+                        />
+                        <button
+                          type="button"
+                          className="kp-prompt-remove"
+                          data-tooltip={t('删除追问', 'Delete prompt')}
+                          data-tooltip-align="end"
+                          aria-label={t('删除追问：', 'Delete prompt: ') + prompt.text}
+                          onClick={() =>
+                            setPrompts((prev) => prev.filter((item) => item.id !== prompt.id))
+                          }
+                        >
+                          <Icon name="trash" size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+            <div className="kp-prompt-actions">
+              <span className="kp-muted">
+                {t('未勾选的追问会保留，但不会出现在继续追问中。', 'Unchecked prompts stay saved but hidden from follow-ups.')}
+              </span>
+              <button type="button" onClick={() => setPrompts(defaultFollowUpPrompts(t))}>
+                {t('恢复默认预设', 'Restore defaults')}
+              </button>
+            </div>
           </>
         )}
         {tab === 'storage' && (

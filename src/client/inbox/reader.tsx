@@ -8,6 +8,7 @@ import { inboxRow } from '../../shared/inbox.js';
 import { letterBlocks } from './letter-blocks.js';
 import { LetterAttachments } from './letter.js';
 import { readLocal, writeLocal, exportName } from './reading-state.js';
+import { defaultFollowUpPrompts } from './follow-up-defaults.js';
 import { Versions } from './versions.js';
 import { TranslatableLetter } from './translation.js';
 import { saveUi } from './use-mailbox.js';
@@ -249,47 +250,18 @@ export function Reader({
             .join(' | ')
         : undefined,
   };
-  const tasks: ReadingTask[] = [];
-  const suggest = (task: ReadingTask, zh: string, en: string) => tasks.push({ ...task, label: t(zh, en) });
-  if (mail?.isPatch) {
-    suggest(plain, '修改涉及哪些关键路径和边界条件？', 'Which key paths and edge cases does the change touch?');
-    suggest(plain, '这个补丁可能引入哪些风险？', 'What risks could this patch introduce?');
-    suggest(plain, '哪些设备或使用场景会受影响？', 'Which devices or use cases are affected?');
-    suggest(plain, '有哪些值得向作者追问的问题？', 'What follow-up questions are worth asking the author?');
-  } else {
-    suggest(plain, '讨论的核心分歧是什么？', 'What are the main points of disagreement?');
-    suggest(plain, '目前有哪些明确结论或待确认的问题？', 'What is settled and what remains open?');
-    suggest(plain, '作者希望维护者给出什么反馈？', 'What feedback is the author looking for?');
-  }
-  suggest(plain, '邮件中有哪些测试或验证证据？', 'What tests or verification evidence does the email provide?');
-  suggest(
-    plain,
-    '哪些结论已经确认，哪些还待验证？',
-    'Which conclusions are confirmed and which need verification?',
-  );
-  suggest(plain, '能用通俗的话解释关键术语吗？', 'Can you explain the key terms in plain language?');
-  if (parts.length > 1) {
-    const series: ReadingTask = {
-      action: 'explain',
-      scope: 'series',
-      label: '',
-      source: t('已收录系列邮件', 'Cached series messages') + ' · ' + parts.length,
-    };
-    suggest(series, '这组补丁之间的依赖关系是什么？', 'What are the dependencies between these patches?');
-    suggest(series, '各补丁分别改了什么，应该按什么顺序阅读？', 'What does each patch change, and in what order should I read them?');
-    suggest(series, '哪些补丁最值得重点评审？', 'Which patches deserve the closest review?');
-  }
+  const seriesTask: ReadingTask = {
+    action: 'explain',
+    scope: 'series',
+    label: t('已收录系列邮件', 'Cached series messages') + ' · ' + parts.length,
+    source: t('已收录系列邮件', 'Cached series messages') + ' · ' + parts.length,
+  };
   const threadTask: ReadingTask = {
     action: 'thread-summary',
     scope: 'thread',
     label: t('讨论焦点', 'Discussion highlights'),
     source: t('已收录讨论', 'Cached thread') + ' · ' + (thread?.count ?? 0),
   };
-  if ((thread?.count ?? 0) > 1) {
-    suggest(threadTask, '评审者主要提出了哪些顾虑？', 'What concerns did reviewers raise?');
-    suggest(threadTask, '讨论中有哪些结论和未决问题？', 'What conclusions and open questions does the thread have?');
-    suggest(threadTask, '根据回复，下一步需要确认什么？', 'What needs to be confirmed next?');
-  }
   const fileTask: ReadingTask = {
     action: 'code-analysis',
     citationHint:
@@ -301,11 +273,19 @@ export function Reader({
     label: t('解读当前文件', 'Explain file'),
     source: focusPath || files[0]?.path || '',
   };
-  if (tab === 'files' && fileTask.filePath) {
-    suggest(fileTask, '这个文件的改动影响哪些执行路径？', 'Which execution paths does this file change affect?');
-    suggest(fileTask, '这处改动有哪些潜在风险和边界情况？', 'What risks and edge cases could this change have?');
-    suggest(fileTask, '应该补充哪些测试来验证？', 'What tests should be added to verify this?');
-  }
+  const taskByScope: Partial<Record<import('../../shared/types.js').FollowUpPromptScope, ReadingTask>> = {
+    mail: plain,
+    ...(mail?.isPatch ? { patch: plain } : { discuss: plain }),
+    ...(parts.length > 1 ? { series: seriesTask } : {}),
+    ...((thread?.count ?? 0) > 1 ? { thread: threadTask } : {}),
+    ...(tab === 'files' && fileTask.filePath ? { file: fileTask } : {}),
+  };
+  const promptPresets = box.settings.followUpPrompts ?? defaultFollowUpPrompts(t);
+  const tasks: ReadingTask[] = promptPresets.flatMap((preset) => {
+    if (!preset.visible) return [];
+    const task = taskByScope[preset.scope];
+    return task ? [{ ...task, label: preset.text }] : [];
+  });
   const currentTask = tab === 'files' ? fileTask : tab === 'thread' ? threadTask : plain;
   const sourceMails = [...(thread?.flat.map((n) => n.summary) ?? []), ...parts];
   const evidence = Array.from(

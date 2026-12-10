@@ -116,6 +116,39 @@ test('settings sanitization clamps values and validates selections', () => {
   })();
 });
 
+test('settings persist customized follow-up prompt presets', () => {
+  const dir = join(tmpdir(), `lore-lens-prompts-${Date.now()}`);
+  return (async () => {
+    const { mkdir: mkd, rm: r } = await import('node:fs/promises');
+    await mkd(dir, { recursive: true });
+    try {
+      const store = new Store({ dataDir: dir });
+      store.updateSettings({
+        followUpPrompts: [
+          { id: 'custom-1', scope: 'patch', text: '自定义追问', visible: false },
+          { id: 'bad', scope: 'unknown', text: 'bad', visible: true },
+          { id: 'empty', scope: 'mail', text: '   ', visible: true },
+        ],
+      });
+      assert.deepEqual(store.getSettings().followUpPrompts, [
+        { id: 'custom-1', scope: 'patch', text: '自定义追问', visible: false },
+      ]);
+      await store.flush();
+      store.dispose();
+      const reopened = new Store({ dataDir: dir });
+      await reopened.ready();
+      assert.deepEqual(reopened.getSettings().followUpPrompts, [
+        { id: 'custom-1', scope: 'patch', text: '自定义追问', visible: false },
+      ]);
+      reopened.updateSettings({ ...reopened.getSettings(), followUpPrompts: [] });
+      assert.deepEqual(reopened.getSettings().followUpPrompts, []);
+      reopened.dispose();
+    } finally {
+      await r(dir, { recursive: true, force: true });
+    }
+  })();
+});
+
 test('saved views start empty, preserve scope and can all be removed across restarts', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'kernel-post-views-'));
   try {

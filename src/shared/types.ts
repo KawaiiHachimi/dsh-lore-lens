@@ -5,6 +5,14 @@ export type ProviderSelection = 'auto' | ProviderId | 'none';
 export type MailType = 'patch' | 'rfc' | 'pull' | 'bug' | 'review' | 'discuss' | 'ci';
 export type ListMode = 'topic' | 'mail' | 'patch';
 export type DiffMode = 'unified' | 'split';
+export type FollowUpPromptScope = 'mail' | 'patch' | 'discuss' | 'series' | 'thread' | 'file';
+
+export interface FollowUpPromptPreset {
+  id: string;
+  scope: FollowUpPromptScope;
+  text: string;
+  visible: boolean;
+}
 
 export interface HttpProviderConfig {
   baseUrl: string;
@@ -41,6 +49,7 @@ export interface Settings {
   aiLanguage: 'zh' | 'en' | 'auto';
   aiReasoningEffort: 'low' | 'medium' | 'high';
   aiContextBudget: number;
+  followUpPrompts?: FollowUpPromptPreset[];
 }
 
 export interface SavedView {

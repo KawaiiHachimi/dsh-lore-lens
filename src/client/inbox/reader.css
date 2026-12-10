@@ -1500,6 +1500,100 @@
   color: var(--dsw-alias-state-error-primary, #ad554a);
   border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ad554a) 40%, var(--line));
 }
+.kp-prompt-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.kp-prompt-add select {
+  flex: none;
+  max-width: 110px;
+}
+.kp-prompt-add input {
+  flex: 1;
+  min-width: 0;
+}
+.kp-prompt-add button {
+  flex: none;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+  font-size: 12px;
+}
+.kp-prompt-groups {
+  display: grid;
+  gap: 12px;
+  max-height: 42vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.kp-prompt-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 5px;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.kp-prompt-group h4 small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.kp-prompt-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.kp-form .kp-prompt-row input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.kp-prompt-row > input:not([type='checkbox']) {
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+}
+.kp-prompt-remove {
+  width: 24px;
+  height: 24px;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.kp-prompt-remove:hover {
+  color: var(--dsw-alias-state-error-primary, #ad554a);
+  background: var(--soft);
+}
+.kp-prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+.kp-prompt-actions button {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+}
 .kp-form {
   display: grid;
   gap: 14px;

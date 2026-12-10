@@ -55,9 +55,9 @@ export function FollowUp({ choices, current, busy, t, send }: Props) {
       {quick.length > 0 && (
         <div className="kp-quick-asks" aria-label={t('推荐追问', 'Suggested follow-ups')}>
           <span>{t('推荐追问', 'Suggestions')}</span>
-          {quick.map((choice) => (
+          {quick.map((choice, i) => (
             <button
-              key={choice.scope + choice.label}
+              key={choice.scope + '-' + choice.label + '-' + i}
               type="button"
               disabled={busy}
               onClick={() => choose(choice)}
@@ -92,7 +92,7 @@ export function FollowUp({ choices, current, busy, t, send }: Props) {
           >
             {matches.map((choice, i) => (
               <button
-                key={choice.scope + choice.label}
+                key={choice.scope + '-' + choice.label + '-' + i}
                 type="button"
                 role="option"
                 tabIndex={-1}
