@@ -409,6 +409,13 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
       if (mounted.current) setError(formatError(err));
     }
   }, [formatError]);
+  const cacheCleared = useCallback((nextStatus: SyncStatus) => {
+    pages.current.clear();
+    setRows([]);
+    setPending(nextStatus.pendingNew);
+    setStatus(nextStatus);
+    setRevision((n) => n + 1);
+  }, []);
   async function showNew(checkArchive = false): Promise<boolean> {
     if (newRequest.current || listRequest.current || remoteRequest.current || identity.current !== listKey)
       return false;
@@ -475,6 +482,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     favorite,
     markRead,
     markAllRead,
+    cacheCleared,
     rows,
     loadedKey,
     selected,

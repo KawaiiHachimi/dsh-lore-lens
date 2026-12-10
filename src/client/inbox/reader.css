@@ -1060,6 +1060,56 @@
   font: 11px/1.6 var(--mono);
   text-align: center;
 }
+.kp-cache-dir {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--tint);
+  color: var(--muted);
+  font: 11px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.kp-cache-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.kp-cache-stats > div {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+}
+.kp-cache-stats dt {
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-cache-stats dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.kp-cache-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kp-cache-actions button {
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+  font-size: 12px;
+}
+.kp-cache-actions button:hover:not(:disabled) {
+  background: var(--soft);
+}
+.kp-cache-actions .kp-danger {
+  color: var(--dsw-alias-state-error-primary, #ad554a);
+  border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ad554a) 40%, var(--line));
+}
 .kp-form {
   display: grid;
   gap: 14px;

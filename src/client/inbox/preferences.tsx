@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
 import type {
   BootstrapData,
+  CacheStats,
   ModelListResult,
   ProviderProbe,
   Settings,
   SavedView,
+  SyncStatus,
 } from '../../shared/types.js';
 import { rpc } from '../api.js';
 import { splitFilter, filterQuery, userViews, writeLocal } from './reading-state.js';
-import type { Translate } from '../i18n.js';
+import { formatBytes, type Translate } from '../i18n.js';
 import { DisclosureTitle, Dialog, Icon, message } from './ui.js';
 import type { Mailbox } from './mailbox.js';
 
@@ -27,7 +29,7 @@ export function Preferences({
   close,
 }: Props) {
   const [draft, setDraft] = useState(box.settings);
-  const [tab, setTab] = useState<'archives' | 'reading' | 'network'>('archives');
+  const [tab, setTab] = useState<'archives' | 'reading' | 'network' | 'storage'>('archives');
   const [name, setName] = useState('');
   const [chosenArchive, setChosenArchive] = useState('');
   const candidates = knownLists.filter((id) => !draft.watchedLists.includes(id) &&
@@ -37,12 +39,26 @@ export function Preferences({
   const [probe, setProbe] = useState('');
   const [probing, setProbing] = useState(false);
   const [models, setModels] = useState<ModelListResult>();
+  const [cache, setCache] = useState<CacheStats>();
+  const [clearing, setClearing] = useState<'ai' | 'mails' | 'all'>();
   useEffect(() => {
     if (tab !== 'reading') return;
     const controller = new AbortController();
     rpc<ModelListResult>('models.list', {}, controller.signal)
       .then((v) => {
         if (!controller.signal.aborted) setModels(v);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(message(e, t));
+      });
+    return () => controller.abort();
+  }, [tab]);
+  useEffect(() => {
+    if (tab !== 'storage') return;
+    const controller = new AbortController();
+    rpc<CacheStats>('cache.stats', {}, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted) setCache(value);
       })
       .catch((e) => {
         if (!controller.signal.aborted) setError(message(e, t));
@@ -93,6 +109,25 @@ export function Preferences({
       setProbing(false);
     }
   }
+  async function clearStorage(scope: 'ai' | 'mails' | 'all') {
+    const confirmText = scope === 'ai'
+      ? t('确定清理 AI 缓存吗？', 'Clear the AI cache?')
+      : scope === 'mails'
+        ? t('确定清理邮件缓存吗？订阅、收藏、已读状态和保存的视图会保留。', 'Clear the mail cache? Subscriptions, favorites, read state, and saved views are kept.')
+        : t('确定清理全部邮件缓存和 AI 缓存吗？订阅、收藏、已读状态和保存的视图会保留。', 'Clear all mail and AI caches? Subscriptions, favorites, read state, and saved views are kept.');
+    if (!window.confirm(confirmText)) return;
+    setClearing(scope);
+    setError('');
+    try {
+      const result = await rpc<{ scope: string; cache: CacheStats; sync: SyncStatus }>('cache.clear', { scope });
+      setCache(result.cache);
+      if (scope !== 'ai') box.cacheCleared(result.sync);
+    } catch (e) {
+      setError(message(e, t));
+    } finally {
+      setClearing(undefined);
+    }
+  }
   return (
     <Dialog title={t('订阅与设置', 'Subscriptions and settings')} close={close}>
       <nav className="kp-dialog-tabs">
@@ -101,6 +136,7 @@ export function Preferences({
             ['archives', t('订阅', 'Subscriptions')],
             ['reading', t('阅读', 'Reading')],
             ['network', t('连接', 'Connection')],
+            ['storage', t('数据', 'Data')],
           ] as const
         ).map(([id, label]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -333,6 +369,60 @@ export function Preferences({
                 {probe && <p role="status">{probe}</p>}
               </div>
             </details>
+          </>
+        )}
+        {tab === 'storage' && (
+          <>
+            {cache ? (
+              <>
+                <p className="kp-cache-dir" title={cache.dataDir}>{cache.dataDir}</p>
+                <dl className="kp-cache-stats">
+                  <div>
+                    <dt>{t('邮件索引', 'Indexed mail')}</dt>
+                    <dd>{cache.mailCount}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('原始邮件', 'Raw mail')}</dt>
+                    <dd>{cache.rawCount} · {formatBytes(cache.rawBytes)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('解析缓存', 'Parsed cache')}</dt>
+                    <dd>{formatBytes(cache.parsedBytes)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('AI 缓存', 'AI cache')}</dt>
+                    <dd>{cache.aiCount} · {formatBytes(cache.aiBytes)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('收藏', 'Favorites')}</dt>
+                    <dd>{cache.favorites}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('合计', 'Total')}</dt>
+                    <dd>{formatBytes(cache.totalBytes)}</dd>
+                  </div>
+                </dl>
+                <div className="kp-cache-actions">
+                  <button type="button" disabled={!!clearing} onClick={() => void clearStorage('ai')}>
+                    {clearing === 'ai' ? t('正在清理…', 'Clearing…') : t('清理 AI 缓存', 'Clear AI cache')}
+                  </button>
+                  <button type="button" disabled={!!clearing} onClick={() => void clearStorage('mails')}>
+                    {clearing === 'mails' ? t('正在清理…', 'Clearing…') : t('清理邮件缓存', 'Clear mail cache')}
+                  </button>
+                  <button type="button" className="kp-danger" disabled={!!clearing} onClick={() => void clearStorage('all')}>
+                    {clearing === 'all' ? t('正在清理…', 'Clearing…') : t('清理全部缓存', 'Clear all cache')}
+                  </button>
+                </div>
+                <p className="kp-muted">
+                  {t(
+                    '清理邮件缓存会保留订阅、收藏、已读状态和保存的视图。',
+                    'Clearing mail cache keeps subscriptions, favorites, read state, and saved views.',
+                  )}
+                </p>
+              </>
+            ) : (
+              <p className="kp-muted">{t('正在读取缓存信息…', 'Reading cache info…')}</p>
+            )}
           </>
         )}
       </div>
