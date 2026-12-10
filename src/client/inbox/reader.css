@@ -681,6 +681,95 @@
   border-color: var(--accent);
   background: var(--soft);
 }
+.kp-rev-files button small {
+  display: inline-block;
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-rev-compare {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-card-radius);
+  background: var(--tint);
+}
+.kp-rev-compare .kp-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kp-rev-compare select {
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+.kp-rev-compare .kp-primary {
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--kp-control-radius);
+  background: var(--accent);
+  color: var(--dsw-alias-bg-base, Canvas);
+  font-weight: 550;
+}
+.kp-rev-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.kp-rev-summary b {
+  color: var(--ink);
+  font-weight: 650;
+}
+.kp-rev-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+}
+.kp-rev-segmented button {
+  padding: 3px 8px;
+  border: 0;
+  border-radius: calc(var(--kp-control-radius) - 2px);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-rev-segmented button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.kp-rev-code .kp-rev-unchanged {
+  color: var(--muted);
+}
+.kp-rev-code .kp-rev-unchanged summary {
+  cursor: pointer;
+  padding: 4px 8px;
+  border: 1px dashed var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  list-style: none;
+}
+.kp-rev-code .kp-rev-unchanged summary::-webkit-details-marker {
+  display: none;
+}
+.kp-rev-code .kp-rev-unchanged summary:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
 .kp-section-head {
   justify-content: space-between;
   margin: 0 0 15px;

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffLines } from 'diff';
+import { diffLines, type Change } from 'diff';
 import type { MailSummary, ParsedMail, RevisionsView } from '../../shared/types.js';
 import { getMail, rpc } from '../api.js';
 import type { Translate } from '../i18n.js';
+import { Icon, message } from './ui.js';
 import { letterBlocks } from './letter-blocks.js';
-import { message } from './ui.js';
 
 async function loadRevision(id: string, signal: AbortSignal, t: Translate) {
   let root = await getMail({ id, fetch: true }, signal);
@@ -47,6 +47,26 @@ async function loadRevision(id: string, signal: AbortSignal, t: Translate) {
   }
   return files;
 }
+
+function adjacentDiffChunks(chunks: Change[]): Change[] {
+  const merged: Change[] = [];
+  for (const chunk of chunks) {
+    const prev = merged[merged.length - 1];
+    if (prev && (prev.added || prev.removed) && (chunk.added || chunk.removed)) {
+      if (prev.added && chunk.added) {
+        prev.value += chunk.value;
+        continue;
+      }
+      if (prev.removed && chunk.removed) {
+        prev.value += chunk.value;
+        continue;
+      }
+    }
+    merged.push({ ...chunk });
+  }
+  return merged;
+}
+
 export function Versions({
   compareFrom,
   mail,
@@ -70,6 +90,7 @@ export function Versions({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [file, setFile] = useState('');
+  const [view, setView] = useState<'changes' | 'full'>('changes');
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
@@ -103,13 +124,25 @@ export function Versions({
         : undefined,
     [pair, file],
   );
+  const displayedChunks = useMemo(
+    () => (chunks ? (view === 'changes' ? adjacentDiffChunks(chunks) : chunks) : undefined),
+    [chunks, view],
+  );
   const changedFiles = useMemo(
     () => pair
       ? [...new Set([...pair[0].keys(), ...pair[1].keys()])].filter((name) => pair[0].get(name) !== pair[1].get(name))
       : [],
     [pair],
   );
+  const added = displayedChunks?.reduce((sum, chunk) => sum + (chunk.added ? chunk.value.split('\n').filter(Boolean).length : 0), 0) ?? 0;
+  const removed = displayedChunks?.reduce((sum, chunk) => sum + (chunk.removed ? chunk.value.split('\n').filter(Boolean).length : 0), 0) ?? 0;
   const notes = letterBlocks(mail).filter((b) => b.kind === 'changelog');
+  const fileNote = (name: string) => {
+    if (!pair) return '';
+    if (!pair[0].has(name)) return t('对比版本中新增', 'Only in current');
+    if (!pair[1].has(name)) return t('当前版本中移除', 'Removed in current');
+    return '';
+  };
   return (
     <section className="kp-document">
       <div className="kp-section-head">
@@ -117,7 +150,7 @@ export function Versions({
       </div>
       {notes.length > 0 ? (
         <div className="kp-rev-note">
-          <strong>{t('作者的修订说明', 'Author’s change notes')}</strong>
+          <strong>{t('作者的修订说明', "Author's change notes")}</strong>
           {notes.map((n, i) => (
             <pre key={i}>{n.text}</pre>
           ))}
@@ -130,33 +163,69 @@ export function Versions({
       )}
       <div className="kp-related">
         {items.map((r) => (
-          <button key={r.id} disabled={r.id === mail.id} onClick={() => select(r.id, r.subject)}>
+          <button
+            key={r.id}
+            disabled={r.id === mail.id}
+            aria-current={r.id === mail.id}
+            onClick={() => select(r.id, r.subject)}
+          >
             <code>v{r.version ?? '?'}</code>
             <span>{r.subject}</span>
+            {r.id === mail.id && <small>{t('当前', 'Current')}</small>}
           </button>
         ))}
       </div>
       {others.length ? (
-        <div className="kp-tools">
-          <select
-            aria-label={t('对照版本', 'Compare revision')}
-            disabled={busy}
-            value={other}
-            onChange={(e) => {
-              setPair(undefined);
-              setError('');
-              setOther(e.target.value);
-            }}
-          >
-            {others.map((r) => (
-              <option key={r.id} value={r.id}>
-                v{r.version} → v{mail.patchVersion}
-              </option>
-            ))}
-          </select>
-          <button disabled={busy} onClick={compare}>
-            {busy ? t('读取两版补丁…', 'Loading both revisions…') : t('比较补丁文本', 'Compare patch text')}
-          </button>
+        <div className="kp-rev-compare">
+          <div className="kp-tools">
+            <select
+              aria-label={t('对比基准版本', 'Base revision')}
+              disabled={busy}
+              value={other}
+              onChange={(e) => {
+                setPair(undefined);
+                setError('');
+                setOther(e.target.value);
+              }}
+            >
+              {others.map((r) => (
+                <option key={r.id} value={r.id}>
+                  v{r.version} → v{mail.patchVersion ?? '?'}
+                </option>
+              ))}
+            </select>
+            <button className="kp-primary" disabled={busy} onClick={compare}>
+              {busy
+                ? t('读取两版补丁…', 'Loading both revisions…')
+                : t('比较补丁文本', 'Compare patch text')}
+            </button>
+          </div>
+          {pair && file && (
+            <div className="kp-rev-summary">
+              <span>
+                <b>{changedFiles.length}</b> {t('个文件有变化', 'changed files')}
+              </span>
+              <span className="kp-plus">+{added}</span>
+              <span className="kp-minus">-{removed}</span>
+              <span className="kp-flex" />
+              <span className="kp-rev-segmented" role="group" aria-label={t('差异视图', 'Diff view')}>
+                <button
+                  type="button"
+                  aria-pressed={view === 'changes'}
+                  onClick={() => setView('changes')}
+                >
+                  {t('仅变化', 'Changes')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === 'full'}
+                  onClick={() => setView('full')}
+                >
+                  {t('完整文件', 'Full file')}
+                </button>
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         <p>{t('尚未收录可关联的其他版本。', 'No other linked revision is cached.')}</p>
@@ -172,11 +241,7 @@ export function Versions({
             <div className="kp-rev-files">
               <span>{t('变更文件', 'Changed files')} · {changedFiles.length}</span>
               {changedFiles.map((name) => {
-                const note = !pair[0].has(name)
-                  ? t('仅对比版本', 'Only compared')
-                  : !pair[1].has(name)
-                    ? t('仅当前版本', 'Only current')
-                    : '';
+                const note = fileNote(name);
                 return (
                   <button
                     key={name}
@@ -186,17 +251,42 @@ export function Versions({
                     onClick={() => setFile(name)}
                   >
                     {name}
+                    {note && <small>{note}</small>}
                   </button>
                 );
               })}
             </div>
-            {chunks ? (
-              <pre className="kp-rev-code">
-                {chunks.map((c, i) => (
-                  <span key={i} data-side={c.added ? 'new' : c.removed ? 'old' : 'both'}>
-                    {c.value}
-                  </span>
-                ))}
+            {displayedChunks ? (
+              <pre className="kp-rev-code" data-view={view}>
+                {displayedChunks.map((chunk, index) => {
+                  if (view === 'full') {
+                    return (
+                      <span key={index} data-side={chunk.added ? 'new' : chunk.removed ? 'old' : 'both'}>
+                        {chunk.value}
+                      </span>
+                    );
+                  }
+                  if (!chunk.added && !chunk.removed) {
+                    const lines = chunk.value.split('\n');
+                    return (
+                      <span key={index} className="kp-rev-unchanged" data-side="both">
+                        {lines.length <= 5 ? (
+                          chunk.value
+                        ) : (
+                          <details>
+                            <summary>{t(`展开 ${lines.length - 1} 行未变化内容`, `Show ${lines.length - 1} unchanged lines`)}</summary>
+                            {chunk.value}
+                          </details>
+                        )}
+                      </span>
+                    );
+                  }
+                  return (
+                    <span key={index} data-side={chunk.added ? 'new' : 'old'}>
+                      {chunk.value}
+                    </span>
+                  );
+                })}
               </pre>
             ) : (
               <p>
