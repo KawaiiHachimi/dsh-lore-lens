@@ -651,7 +651,6 @@ export function Preferences({
                   type="button"
                   className="kp-cache-dir"
                   disabled={openingDir}
-                  data-tooltip={t('在文件管理器中打开', 'Open in file manager')}
                   aria-label={
                     t('在文件管理器中打开 ', 'Open in file manager: ') + cache.dataDir
                   }

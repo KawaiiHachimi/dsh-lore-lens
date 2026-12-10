@@ -641,7 +641,6 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           className="kp-ai-toggle"
           aria-expanded={aiOpen}
           aria-label={t('AI 解读', 'AI reader')}
-          title={t('AI 解读', 'AI reader')}
           disabled={!activeId || (readyId !== activeId && !(narrow && screen === 'inbox'))}
           onClick={() => {
             if (aiOpen) closeAi();

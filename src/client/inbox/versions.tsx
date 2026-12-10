@@ -319,7 +319,6 @@ export function Versions({
                     key={name}
                     type="button"
                     aria-pressed={file === name}
-                    title={note ? name + ' · ' + note : name}
                     onClick={() => setFile(name)}
                   >
                     {name}

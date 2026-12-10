@@ -403,7 +403,6 @@ export function Reader({
               className="kp-header-toggle"
               aria-expanded={headersOpen}
               aria-controls={headersId}
-              data-tooltip={headersOpen ? t('收起收发信息', 'Hide message details') : t('展开收发信息', 'Show message details')}
               onClick={() => setHeadersOpen(!headersOpen)}
             >
               <span>{title || t('正在打开邮件…', 'Opening message…')}</span>

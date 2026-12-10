@@ -293,7 +293,6 @@ export function Changes({
           ref={navToggle}
           aria-expanded={nav}
           onClick={() => setNav(!nav)}
-          title={t('文件目录 · 按补丁原序分组', 'File directory · Grouped in patch order')}
         >
           <Icon name="files" />
           {t('文件', 'Files')} <small>{files.length}</small>
@@ -325,10 +324,9 @@ export function Changes({
         )}
         <span className="kp-flex" />
         {mode === 'split' && (
-        <button
-          className="kp-wrap-control"
-          aria-label={t('自动换行', 'Wrap lines')}
-          data-tooltip={t('自动换行', 'Wrap lines')}
+          <button
+            className="kp-wrap-control"
+            aria-label={t('自动换行', 'Wrap lines')}
             aria-pressed={wrap}
             onClick={() => {
               writeLocal('diff-wrap', !wrap);
@@ -379,12 +377,11 @@ export function Changes({
         >
           {directories.map(([directory, entries]) => (
             <details open key={directory}>
-              <DisclosureTitle title={directory}>{directory}</DisclosureTitle>
+              <DisclosureTitle>{directory}</DisclosureTitle>
               {entries.map((f) => (
                 <button
                   key={f.path}
                   aria-current={f.path === file.path}
-                  title={f.path}
                   onClick={() => {
                     selectPath(f.path);
                     if (workspace.current && workspace.current.clientWidth <= 620) {
