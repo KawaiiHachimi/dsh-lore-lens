@@ -1,4 +1,5 @@
 import { parsePatch } from './patch.js';
+import { parseDiffstatSummary } from '../../shared/patch.js';
 import { parseSubject } from './subject.js';
 import { decodeBase64Bytes, decodeBytes, decodeEncodedWords, decodeQuotedPrintable, htmlToText, normalizeMessageId, parseAddressList, parseDateHeader, parseSingleAddress, extractReferencesHeader, sha1Hex, truncateText, } from './encoding.js';
 function parseContentTypeHeader(value) {
@@ -280,7 +281,7 @@ function buildExcerpt(text) {
     }
     return truncateText(kept.join(' ').replace(/\s+/g, ' ').trim(), 360);
 }
-export const MAIL_PARSE_VERSION = 3;
+export const MAIL_PARSE_VERSION = 4;
 /** The /all/ raw endpoint can return several deliveries wrapped in an mboxrd envelope. */
 export function unwrapLoreMail(bytes, expectedId) {
     if (!bytes.subarray(0, 14).toString('latin1').startsWith('From mboxrd@z '))
@@ -370,6 +371,7 @@ export function parseRawMail(input, ctx = {}) {
     const to = parseAddressList(headerValues(topHeaders, 'to').join(', ')).map(addr => (addr.name && addr.name !== addr.email.split('@')[0] ? `${addr.name} <${addr.email}>` : addr.email)).filter(Boolean);
     const cc = parseAddressList(headerValues(topHeaders, 'cc').join(', ')).map(addr => (addr.name && addr.name !== addr.email.split('@')[0] ? `${addr.name} <${addr.email}>` : addr.email)).filter(Boolean);
     const patch = parsePatch(bodyText);
+    const diffstat = !patch.isPatch && parsedSubject.isPatch ? parseDiffstatSummary(bodyText) : undefined;
     const list = ctx.list || deriveListFromHeaders(topHeaders);
     const excerpt = buildExcerpt(bodyText);
     const rawHeadersEntries = rawHeaders.map(h => [h.name, h.value]);
@@ -407,7 +409,11 @@ export function parseRawMail(input, ctx = {}) {
         ...(parsedSubject.patchIndex === undefined ? {} : { patchIndex: parsedSubject.patchIndex }),
         ...(parsedSubject.patchTotal === undefined ? {} : { patchTotal: parsedSubject.patchTotal }),
         ...(patch.files.length > 0 ? { files: patch.files.map(file => file.path) } : {}),
-        ...(patch.isPatch ? { additions: patch.additions, deletions: patch.deletions, hasDiff: true } : {}),
+        ...(patch.isPatch
+            ? { additions: patch.additions, deletions: patch.deletions, hasDiff: true }
+            : diffstat
+                ? { additions: diffstat.additions, deletions: diffstat.deletions }
+                : {}),
         isBot: parsedSubject.isBot,
         excerpt,
         searchText: `${parsedSubject.subject}\n${from.name} ${from.email}\n${bodyText.slice(0, 3000)}`.toLowerCase(),

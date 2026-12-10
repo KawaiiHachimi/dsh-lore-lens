@@ -491,11 +491,18 @@ export class SyncEngine {
             const filesSet = new Set();
             let additions = 0;
             let deletions = 0;
+            const coverStats = cover && (cover.additions !== undefined || cover.deletions !== undefined) ? cover : undefined;
             for (const part of seriesParts.length > 0 ? seriesParts : groupMails) {
                 for (const file of part.files ?? [])
                     filesSet.add(file);
-                additions += part.additions ?? 0;
-                deletions += part.deletions ?? 0;
+                if (coverStats === undefined) {
+                    additions += part.additions ?? 0;
+                    deletions += part.deletions ?? 0;
+                }
+            }
+            if (coverStats !== undefined) {
+                additions = coverStats.additions ?? 0;
+                deletions = coverStats.deletions ?? 0;
             }
             const sortedMessages = [...(seriesParts.length > 0 ? [...new Map([...groupMails, ...seriesParts].map(m => [normalizeMsgIdKey(m.id), m])).values()] : groupMails)]
                 .sort((a, b) => b.date - a.date || a.id.localeCompare(b.id));
@@ -684,8 +691,8 @@ export class SyncEngine {
         const query = revisionSearchQuery(summary);
         if (query === '')
             return { seriesParts: this.store.seriesPartsFor(id), hits: 0, lists: [], errors: [] };
-        const settings = this.store.getSettings();
-        const lists = [...new Set([summary.list, ...settings.watchedLists].filter(Boolean))].slice(0, 8);
+        // Same series revisions can live on different archives or be cross-posted only to one list.
+        const lists = ['all'];
         const result = await this.remoteSearch({
             query,
             lists,

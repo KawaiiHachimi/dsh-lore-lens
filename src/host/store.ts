@@ -438,13 +438,37 @@ export class Store {
       }
       if (raw !== undefined) {
         const stored: unknown = JSON.parse(raw);
+        let version = 1;
         if (isRecord(stored)) {
+          if (typeof stored.version === 'number') version = stored.version;
           const list = Array.isArray(stored.summaries) ? stored.summaries : [];
           for (const item of list) {
             if (!isRecord(item) || typeof item.id !== 'string' || typeof item.subject !== 'string') continue;
             const summary = item as unknown as MailSummary;
             const key = normalizeMsgIdKey(summary.id);
             if (key) this.summaries.set(key, summary);
+          }
+        }
+        if (version < 2) {
+          for (const summary of this.summaries.values()) {
+            if (!summary.isCover || (summary.additions !== undefined && summary.deletions !== undefined)) continue;
+            const rawPath = join(this.rawDir, `${sha1Hex(normalizeMsgIdKey(summary.id))}.eml`);
+            if (!existsSync(rawPath)) continue;
+            try {
+              const parsed = parseRawMail(await readFile(rawPath), {
+                list: summary.list,
+                source: summary.source,
+                idFallback: summary.id,
+                dateFallback: summary.date,
+                msgNumber: summary.msgNumber,
+              });
+              if (parsed.additions !== undefined || parsed.deletions !== undefined) {
+                summary.additions = parsed.additions;
+                summary.deletions = parsed.deletions;
+              }
+            } catch {
+              // Leave a cover without stats if its raw mail is unavailable or unreadable.
+            }
           }
         }
       }
@@ -699,8 +723,8 @@ export class Store {
       pending: existing?.pending,
       fetched: true,
       ...(files === undefined ? {} : { files }),
-      additions: mail.patch.isPatch ? mail.patch.additions : undefined,
-      deletions: mail.patch.isPatch ? mail.patch.deletions : undefined,
+      additions: mail.patch.isPatch ? mail.patch.additions : mail.additions,
+      deletions: mail.patch.isPatch ? mail.patch.deletions : mail.deletions,
       hasDiff: mail.patch.isPatch ? true : undefined,
     };
   }
@@ -743,7 +767,7 @@ export class Store {
     if (!existsSync(file)) return undefined;
     try {
       const parsed = JSON.parse(await readFile(file, 'utf8')) as ParsedMail;
-      if ((parsed.parserVersion ?? 0) < MAIL_PARSE_VERSION && parsed.patch?.isPatch) {
+      if ((parsed.parserVersion ?? 0) < MAIL_PARSE_VERSION && (parsed.patch?.isPatch || parsed.isCover)) {
         const raw = await this.getRawMail(id);
         if (raw) {
           const repaired = parseRawMail(raw, { list: parsed.list, source: parsed.source, idFallback: parsed.id, dateFallback: parsed.date, msgNumber: parsed.msgNumber });
@@ -970,7 +994,7 @@ export class Store {
     if (!this.indexReady) await this.ready();
     if (this.disposed) return;
     const version = ++this.indexVersion;
-    const payload = { version: 1, summaries: [...this.summaries.values()] };
+    const payload = { version: 2, summaries: [...this.summaries.values()] };
     const chain = this.indexWriteChain.then(async () => {
       if (version < this.indexVersion) return;
       await this.atomicWriteIndex(payload);
@@ -1091,7 +1115,7 @@ export class Store {
 
   private writeIndexSync(): void {
     try {
-      const data = gzipSync(Buffer.from(JSON.stringify({ version: 1, summaries: [...this.summaries.values()] }), 'utf8'));
+      const data = gzipSync(Buffer.from(JSON.stringify({ version: 2, summaries: [...this.summaries.values()] }), 'utf8'));
       const tmp = `${this.indexPathGz}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
       writeFileSync(tmp, data);
       renameSync(tmp, this.indexPathGz);

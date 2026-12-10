@@ -1,6 +1,7 @@
 /** RFC 5322 / MIME raw mail parser for Linux kernel patches and discussions. */
 import type { AttachmentInfo, MailSummary, MimeInfo, ParsedMail } from '../../shared/types.js';
 import { parsePatch } from './patch.js';
+import { parseDiffstatSummary } from '../../shared/patch.js';
 import { parseSubject } from './subject.js';
 import {
   decodeBase64Bytes,
@@ -299,7 +300,7 @@ function buildExcerpt(text: string): string {
   return truncateText(kept.join(' ').replace(/\s+/g, ' ').trim(), 360);
 }
 
-export const MAIL_PARSE_VERSION = 3;
+export const MAIL_PARSE_VERSION = 4;
 
 /** The /all/ raw endpoint can return several deliveries wrapped in an mboxrd envelope. */
 export function unwrapLoreMail(bytes: Buffer, expectedId?: string): Buffer {
@@ -382,6 +383,7 @@ export function parseRawMail(input: Buffer | string, ctx: ParseContext = {}): Pa
   const cc = parseAddressList(headerValues(topHeaders, 'cc').join(', ')).map(addr => (addr.name && addr.name !== addr.email.split('@')[0] ? `${addr.name} <${addr.email}>` : addr.email)).filter(Boolean);
 
   const patch = parsePatch(bodyText);
+  const diffstat = !patch.isPatch && parsedSubject.isPatch ? parseDiffstatSummary(bodyText) : undefined;
   const list = ctx.list || deriveListFromHeaders(topHeaders);
   const excerpt = buildExcerpt(bodyText);
   const rawHeadersEntries: Array<[string, string]> = rawHeaders.map(h => [h.name, h.value]);
@@ -420,7 +422,11 @@ export function parseRawMail(input: Buffer | string, ctx: ParseContext = {}): Pa
     ...(parsedSubject.patchIndex === undefined ? {} : { patchIndex: parsedSubject.patchIndex }),
     ...(parsedSubject.patchTotal === undefined ? {} : { patchTotal: parsedSubject.patchTotal }),
     ...(patch.files.length > 0 ? { files: patch.files.map(file => file.path) } : {}),
-    ...(patch.isPatch ? { additions: patch.additions, deletions: patch.deletions, hasDiff: true } : {}),
+    ...(patch.isPatch
+      ? { additions: patch.additions, deletions: patch.deletions, hasDiff: true }
+      : diffstat
+        ? { additions: diffstat.additions, deletions: diffstat.deletions }
+        : {}),
     isBot: parsedSubject.isBot,
     excerpt,
     searchText: `${parsedSubject.subject}\n${from.name} ${from.email}\n${bodyText.slice(0, 3000)}`.toLowerCase(),

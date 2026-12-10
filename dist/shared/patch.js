@@ -142,6 +142,16 @@ function extractTrailers(text) {
     }
     return trailers;
 }
+/** Parse a git diffstat summary line such as "1 file changed, 2 insertions(+)". */
+export function parseDiffstatSummary(text) {
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    for (let i = lines.length - 1; i >= 0; i -= 1) {
+        const match = /^\s*\d+\s+files?\s+changed(?:\s*,\s*(\d+)\s+insertions?\(\+\))?(?:\s*,\s*(\d+)\s+deletions?\(-\))?\s*$/.exec(lines[i]);
+        if (match)
+            return { additions: Number(match[1] ?? 0), deletions: Number(match[2] ?? 0) };
+    }
+    return undefined;
+}
 function parseFileHeaderPaths(line) {
     // diff --git a/foo b/foo ; try quoted paths first
     const quoted = '^diff --git "a/(.+)" "b/(.+)"$';

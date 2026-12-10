@@ -199,6 +199,26 @@ test('thread builder and series resolver', () => {
   assert.ok(!resolved.seriesKeyById.get('reply@example.com'));
 });
 
+test('cover letters parse net diffstat totals and revisions link across lists', () => {
+  const make = (id, version, list) =>
+    parseRawMail(
+      Buffer.from(
+        `From: Dev <d@example.com>\nSubject: [PATCH v${version} 0/2] foo: improve driver\nMessage-ID: <${id}>\nDate: Wed, 09 Dec 202${version} 01:00:00 +0000\n\nImproves the driver.\n\nDev (2):\n      foo: part one\n      foo: part two\n\n foo.c | 10 +++++-----\n 1 file changed, 6 insertions(+), 4 deletions(-)\n`,
+      ),
+      { list, source: 'test' },
+    );
+  const v1 = make('cover-v1@example.com', 1, 'linux-usb');
+  const v2 = make('cover-v2@example.com', 2, 'linux-arm-msm');
+  assert.equal(v1.isCover, true);
+  assert.equal(v1.additions, 6);
+  assert.equal(v1.deletions, 4);
+  const resolved = resolveSeries([v1, v2]);
+  const seriesKey = resolved.seriesKeyById.get('cover-v1@example.com');
+  const revisions = seriesKey === undefined ? undefined : resolved.revisionsByKey.get(seriesKey);
+  assert.ok(revisions);
+  assert.deepEqual(revisions.items.map(item => item.version).sort(), [1, 2]);
+});
+
 test('splitMbox splits mboxrd messages and unstuffs headers', () => {
   const mbox = Buffer.from('From mboxrd@z Thu Jan  1 00:00:00 1970\nFrom: a@x.com\nSubject: one\nMessage-ID: <1@x>\n\n>From quoted line\nFrom mboxrd@z Thu Jan  1 00:00:00 1970\nFrom: b@x.com\nSubject: two\nMessage-ID: <2@x>\n\nbody\n');
   const parts = splitMbox(mbox);

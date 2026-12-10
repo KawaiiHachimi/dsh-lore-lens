@@ -201,7 +201,7 @@ export function resolveSeries(mails: MailSummary[]): SeriesResolution {
   const revisionsByKey = new Map<string, RevisionsView>();
   const groupsByTitle = new Map<string, SeriesGroup[]>();
   for (const group of groups.values()) {
-    const key = `${group.authorEmail}|${group.titleKey}|${group.list}|${group.coverId ? 'cover' : group.total ?? ''}`;
+    const key = `${group.authorEmail}|${group.titleKey}|${group.coverId ? 'cover' : group.total ?? ''}`;
     const arr = groupsByTitle.get(key) ?? [];
     arr.push(group);
     groupsByTitle.set(key, arr);
