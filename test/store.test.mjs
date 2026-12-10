@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile, mkdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { Store, sanitizeSettingsInput } from '../dist/host/store.js';
 import { parseRawMail } from '../dist/host/mail/parser.js';
 
@@ -74,7 +75,7 @@ test('store flushes a pending index update when disposed', async () => {
       isCover: false,
     }]);
     store.dispose();
-    const saved = JSON.parse(await readFile(join(dir, 'index.json'), 'utf8'));
+    const saved = JSON.parse(gunzipSync(await readFile(join(dir, 'index.json.gz'))).toString('utf8'));
     assert.equal(saved.summaries.length, 1);
     assert.equal(saved.summaries[0].subject, 'Flush me');
   } finally {

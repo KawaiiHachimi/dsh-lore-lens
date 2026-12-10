@@ -2,6 +2,7 @@ import { migrateMailboxFilter, migrateQuery } from '../shared/query-syntax.js';
 /** Local-first persistent store for Lore Lens (settings, index, mails, flags, views, cache). */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync, readdirSync, statSync, rmSync, unlinkSync, createWriteStream } from 'node:fs';
 import { mkdir, readFile, writeFile, rename, rm, readdir, stat, unlink } from 'node:fs/promises';
+import { gzip, gunzip, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { normalizeMsgIdKey, sha256Hex, sha1Hex } from './mail/encoding.js';
@@ -61,6 +62,16 @@ export const KNOWN_LISTS = [
     { name: 'live-patching', description: 'Kernel live patching' },
 ];
 export const DEFAULT_USER_AGENT = 'dsh-lore-lens/0.2 (Linux kernel mailing list reader)';
+function gzipAsync(data) {
+    return new Promise((resolve, reject) => {
+        gzip(data, (error, result) => (error ? reject(error) : resolve(result)));
+    });
+}
+function gunzipAsync(data) {
+    return new Promise((resolve, reject) => {
+        gunzip(data, (error, result) => (error ? reject(error) : resolve(result)));
+    });
+}
 export function defaultSettings() {
     return {
         version: 1,
@@ -199,6 +210,7 @@ export class Store {
     uiPath;
     syncPath;
     indexPath;
+    indexPathGz;
     mailsDir;
     rawDir;
     aiDir;
@@ -246,6 +258,7 @@ export class Store {
         this.uiPath = join(base, 'ui.json');
         this.syncPath = join(base, 'sync.json');
         this.indexPath = join(base, 'index.json');
+        this.indexPathGz = join(base, 'index.json.gz');
         this.mailsDir = join(base, 'mails');
         this.rawDir = join(base, 'raw');
         this.aiDir = join(base, 'ai-cache');
@@ -324,8 +337,15 @@ export class Store {
     }
     async loadIndexAsync() {
         try {
-            if (existsSync(this.indexPath)) {
-                const stored = JSON.parse(await readFile(this.indexPath, 'utf8'));
+            let raw;
+            if (existsSync(this.indexPathGz)) {
+                raw = (await gunzipAsync(await readFile(this.indexPathGz))).toString('utf8');
+            }
+            else if (existsSync(this.indexPath)) {
+                raw = await readFile(this.indexPath, 'utf8');
+            }
+            if (raw !== undefined) {
+                const stored = JSON.parse(raw);
                 if (isRecord(stored)) {
                     const list = Array.isArray(stored.summaries) ? stored.summaries : [];
                     for (const item of list) {
@@ -863,7 +883,7 @@ export class Store {
         const chain = this.indexWriteChain.then(async () => {
             if (version < this.indexVersion)
                 return;
-            await atomicWriteJson(this.indexPath, payload);
+            await this.atomicWriteIndex(payload);
         });
         this.indexWriteChain = chain.catch(() => undefined);
         await chain;
@@ -986,10 +1006,28 @@ export class Store {
     }
     writeIndexSync() {
         try {
-            atomicWriteJsonSync(this.indexPath, { version: 1, summaries: [...this.summaries.values()] });
+            const data = gzipSync(Buffer.from(JSON.stringify({ version: 1, summaries: [...this.summaries.values()] }), 'utf8'));
+            const tmp = `${this.indexPathGz}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+            writeFileSync(tmp, data);
+            renameSync(tmp, this.indexPathGz);
+            if (existsSync(this.indexPath)) {
+                try {
+                    unlinkSync(this.indexPath);
+                }
+                catch { /* ignore */ }
+            }
         }
         catch {
             // Best effort during teardown.
+        }
+    }
+    async atomicWriteIndex(payload) {
+        const data = await gzipAsync(Buffer.from(JSON.stringify(payload), 'utf8'));
+        const tmp = `${this.indexPathGz}.tmp-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+        await writeFile(tmp, data);
+        await rename(tmp, this.indexPathGz);
+        if (existsSync(this.indexPath)) {
+            await rm(this.indexPath, { force: true }).catch(() => undefined);
         }
     }
     /** Flush the latest summary snapshot before teardown. */
