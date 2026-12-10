@@ -19,3 +19,19 @@ export function b4DiffCommandText(oldId, newId) {
         'b4 diff -m ver1.mbx ver2.mbx',
     ].join('\n');
 }
+export function isSafeSha(value) {
+    return /^[0-9a-f]{7,40}$/i.test(value.trim());
+}
+export function shaFromTrailer(value) {
+    const match = /\b[0-9a-f]{7,40}\b/i.exec(value.trim());
+    const token = match?.[0] ?? '';
+    return isSafeSha(token) ? token.toLowerCase() : undefined;
+}
+export function gitAmCommandText(file, threeWay = false) {
+    return `git am${threeWay ? ' --3way' : ''} ${shellQuote(file)}`;
+}
+export function gitShowCommandText(sha) {
+    if (!isSafeSha(sha))
+        throw new Error('Invalid commit hash');
+    return `git show --stat ${sha.trim().toLowerCase()}`;
+}

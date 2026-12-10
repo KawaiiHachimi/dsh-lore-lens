@@ -3,8 +3,10 @@ import type { Translate } from '../i18n.js';
 import {
   b4CommandText,
   b4DiffCommandText,
+  gitAmCommandText,
+  gitShowCommandText,
   isSafeMessageId,
-  type B4Command,
+  shaFromTrailer,
 } from '../../shared/b4.js';
 import { copyText, downloadText, rpc } from '../api.js';
 import { exportName, readLocal, writeLocal } from './reading-state.js';
@@ -16,12 +18,13 @@ interface Props {
   parts: MailSummary[];
   revisions: RevisionsView['items'];
   patchVersion?: number;
+  trailers?: Record<string, string[]>;
   t: Translate;
   notify: (text: string) => void;
   close: () => void;
 }
 
-export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, close }: Props) {
+export function DeveloperTools({ id, parts, revisions, patchVersion, trailers = {}, t, notify, close }: Props) {
   const [exporting, setExporting] = useState<'thread' | 'series'>();
   const [runDir, setRunDir] = useState(() => readLocal<string>('b4-dir', ''));
   const [running, setRunning] = useState(false);
@@ -33,6 +36,15 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
     stderr: string;
   }>();
   const [runError, setRunError] = useState('');
+  const [gitInfoLoading, setGitInfoLoading] = useState(false);
+  const [gitInfo, setGitInfo] = useState<{
+    branch: string;
+    head: string;
+    dirty: boolean;
+    status: string;
+    recent: string;
+    baseCommit?: { sha: string; present: boolean; summary?: string };
+  }>();
   const [checking, setChecking] = useState(false);
   const [checkResult, setCheckResult] = useState<{
     clean: boolean;
@@ -45,6 +57,18 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
   }>();
   const cover = parts.find((part) => part.isCover);
   const seriesTarget = parts.length > 1 ? (cover?.id ?? parts[0]?.id ?? id) : id;
+  const mboxName = exportName(
+    { id, baseSubject: parts[0]?.baseSubject ?? id, patchVersion: undefined, patchIndex: undefined },
+    'mbox',
+  );
+  const trailersValue = (name: string) =>
+    trailers[name] ?? trailers[name.toLowerCase()] ?? Object.entries(trailers).find(
+      ([key]) => key.toLowerCase() === name.toLowerCase(),
+    )?.[1] ?? [];
+  const baseCommit = trailersValue('base-commit').find((value) => shaFromTrailer(value) !== undefined);
+  const fixes = trailersValue('fixes')
+    .map((value) => shaFromTrailer(value))
+    .find((value): value is string => value !== undefined);
   const commands: { key: string; label: string; description: string; text: string; target: string }[] = [
     {
       key: 'mbox',
@@ -67,7 +91,42 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       text: isSafeMessageId(seriesTarget) ? b4CommandText('shazam', seriesTarget) : '',
       target: seriesTarget,
     },
-  ] as Array<{ key: B4Command; label: string; description: string; text: string; target: string }>;
+    {
+      key: 'git-am',
+      label: 'git am',
+      description: t('应用导出的系列 mbox', 'Apply the exported series mbox'),
+      text: gitAmCommandText(mboxName),
+      target: mboxName,
+    },
+    {
+      key: 'git-am-3way',
+      label: 'git am --3way',
+      description: t('三方合并方式应用导出的 mbox', 'Apply the exported mbox with three-way merge'),
+      text: gitAmCommandText(mboxName, true),
+      target: mboxName,
+    },
+  ];
+  if (baseCommit !== undefined) {
+    const sha = shaFromTrailer(baseCommit);
+    if (sha !== undefined) {
+      commands.push({
+        key: 'git-base',
+        label: 'git show base-commit',
+        description: t('查看补丁基线提交', 'Show the base commit of this patch'),
+        text: gitShowCommandText(sha),
+        target: sha,
+      });
+    }
+  }
+  if (fixes !== undefined) {
+    commands.push({
+      key: 'git-fixes',
+      label: 'git show Fixes',
+      description: t('查看修复提交', 'Show the fixed commit'),
+      text: gitShowCommandText(fixes),
+      target: fixes,
+    });
+  }
   const versions = revisions
     .filter((item) => isSafeMessageId(item.id))
     .sort((a, b) => (a.version ?? 1) - (b.version ?? 1) || a.date - b.date);
@@ -187,6 +246,28 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       setRunError(message(e, t));
     } finally {
       setChecking(false);
+    }
+  }
+  async function readGitInfo() {
+    const dir = runDir.trim();
+    if (dir === '') {
+      setRunError(t('请填写本地目录的绝对路径。', 'Enter an absolute local directory path.'));
+      return;
+    }
+    writeLocal('b4-dir', dir);
+    setRunError('');
+    setGitInfoLoading(true);
+    try {
+      const base = baseCommit === undefined ? undefined : shaFromTrailer(baseCommit);
+      const info = await rpc<NonNullable<typeof gitInfo>>('git.info', {
+        dir,
+        ...(base === undefined ? {} : { baseCommit: base }),
+      });
+      setGitInfo(info);
+    } catch (e) {
+      setRunError(message(e, t));
+    } finally {
+      setGitInfoLoading(false);
     }
   }
   return (
@@ -330,6 +411,62 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
                 )}
                 {checkResult.failed?.error && (
                   <pre className="kp-dev-code">{checkResult.failed.error}</pre>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="kp-dev-check">
+            <div className="kp-dev-command-head">
+              <div>
+                <strong>{t('仓库信息（只读）', 'Repository info (read-only)')}</strong>
+                <small>
+                  {t(
+                    '查看当前分支、HEAD、工作树状态和最近提交',
+                    'Inspect branch, HEAD, work tree state and recent commits',
+                  )}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="kp-btn"
+                disabled={gitInfoLoading || !runDir.trim()}
+                onClick={() => void readGitInfo()}
+              >
+                {gitInfoLoading ? t('读取中…', 'Reading…') : t('读取信息', 'Read info')}
+              </button>
+            </div>
+            {gitInfo && (
+              <div className="kp-dev-output" role="status">
+                <p>
+                  {t('分支：', 'Branch: ')}
+                  <code>{gitInfo.branch}</code> · HEAD <code>{gitInfo.head}</code>
+                  {' · '}
+                  {gitInfo.dirty ? t('工作树有改动', 'Work tree has changes') : t('工作树干净', 'Work tree is clean')}
+                </p>
+                {gitInfo.dirty && gitInfo.status && <pre className="kp-dev-code">{gitInfo.status}</pre>}
+                {gitInfo.recent && (
+                  <>
+                    <small>{t('最近提交', 'Recent commits')}</small>
+                    <pre className="kp-dev-code">{gitInfo.recent}</pre>
+                  </>
+                )}
+                {gitInfo.baseCommit && (
+                  gitInfo.baseCommit.present ? (
+                    <>
+                      <small>
+                        {t('基线提交：', 'Base commit: ')}
+                        <code>{gitInfo.baseCommit.sha.slice(0, 12)}</code>
+                      </small>
+                      {gitInfo.baseCommit.summary && (
+                        <pre className="kp-dev-code">{gitInfo.baseCommit.summary}</pre>
+                      )}
+                    </>
+                  ) : (
+                    <small>
+                      {t('基线提交不在本地仓库：', 'Base commit is missing locally: ')}
+                      <code>{gitInfo.baseCommit.sha.slice(0, 12)}</code>
+                    </small>
+                  )
                 )}
               </div>
             )}

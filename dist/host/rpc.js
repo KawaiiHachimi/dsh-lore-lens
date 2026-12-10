@@ -8,6 +8,7 @@ import { openInFileManager } from './open-path.js';
 import { buildMbox } from '../shared/mbox.js';
 import { B4_RUN_COMMANDS, B4RunError, MUTATING_B4_COMMANDS, checkGitRepo, resolveWorkingDirectory, runB4, } from './b4-run.js';
 import { checkSeriesApplies } from './series-check.js';
+import { getGitInfo } from './git-info.js';
 function ok(value) {
     return { ok: true, value };
 }
@@ -505,6 +506,26 @@ export async function handleRpc(deps, method, rawParams, signal) {
                         signal,
                     });
                     return ok(result);
+                }
+                catch (error) {
+                    if (error instanceof B4RunError)
+                        return fail(error.code, error.message);
+                    return fail('lore-lens/run-failed', error instanceof Error ? error.message : String(error));
+                }
+            }
+            case 'git.info': {
+                const dir = str(params.dir, 4096);
+                if (dir === undefined)
+                    return fail('lore-lens/INVALID_INPUT', 'dir is required');
+                const baseCommit = typeof params.baseCommit === 'string' && params.baseCommit.trim() !== ''
+                    ? params.baseCommit.trim()
+                    : undefined;
+                try {
+                    return ok(await getGitInfo({
+                        dir,
+                        ...(baseCommit === undefined ? {} : { baseCommit }),
+                        signal,
+                    }));
                 }
                 catch (error) {
                     if (error instanceof B4RunError)

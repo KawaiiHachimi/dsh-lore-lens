@@ -692,6 +692,7 @@ export function Reader({
           parts={parts}
           revisions={revisions}
           patchVersion={summary?.patchVersion}
+          trailers={mail?.patch?.trailers ?? {}}
           t={t}
           notify={notify}
           close={() => setDevToolsOpen(false)}

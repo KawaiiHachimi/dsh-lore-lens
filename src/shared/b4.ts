@@ -22,3 +22,22 @@ export function b4DiffCommandText(oldId: string, newId: string): string {
     'b4 diff -m ver1.mbx ver2.mbx',
   ].join('\n');
 }
+
+export function isSafeSha(value: string): boolean {
+  return /^[0-9a-f]{7,40}$/i.test(value.trim());
+}
+
+export function shaFromTrailer(value: string): string | undefined {
+  const match = /\b[0-9a-f]{7,40}\b/i.exec(value.trim());
+  const token = match?.[0] ?? '';
+  return isSafeSha(token) ? token.toLowerCase() : undefined;
+}
+
+export function gitAmCommandText(file: string, threeWay = false): string {
+  return `git am${threeWay ? ' --3way' : ''} ${shellQuote(file)}`;
+}
+
+export function gitShowCommandText(sha: string): string {
+  if (!isSafeSha(sha)) throw new Error('Invalid commit hash');
+  return `git show --stat ${sha.trim().toLowerCase()}`;
+}
