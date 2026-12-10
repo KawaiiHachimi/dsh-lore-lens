@@ -20,6 +20,7 @@ import { DeveloperTools } from './developer-tools.js';
 import type { Mailbox } from './mailbox.js';
 
 type Tab = 'letter' | 'raw' | 'thread' | 'files' | 'versions';
+const pendingSourceJumps = new Map<string, { line?: number; quote?: string }>();
 interface Props {
   compareFrom?: string;
   openLetter?: boolean;
@@ -183,6 +184,48 @@ export function Reader({
   }, [active, onReady, id, data?.mail]);
   const threadRequest = useRef<AbortController>();
   const scroll = useRef<HTMLDivElement>(null);
+  const jumpTimer = useRef<ReturnType<typeof setTimeout>>();
+  const jumpFrame = useRef<number>();
+  function revealSourceElement(el: HTMLElement) {
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    let parent = el.parentElement;
+    while (parent) {
+      if (parent instanceof HTMLDetailsElement) parent.open = true;
+      parent = parent.parentElement;
+    }
+    el.tabIndex = -1;
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'center' });
+    el.classList.remove('kp-citation-target');
+    void el.offsetWidth;
+    el.classList.add('kp-citation-target');
+    clearTimeout(jumpTimer.current);
+    jumpTimer.current = setTimeout(() => el.classList.remove('kp-citation-target'), 1600);
+  }
+  function scrollToSource(line?: number, quote?: string, attempts = 0) {
+    const root = scroll.current;
+    let el: HTMLElement | null = null;
+    if (line !== undefined) {
+      const candidates = Array.from(
+        root?.querySelectorAll<HTMLElement>('[data-paragraph="' + (line - 1) + '"]') ?? [],
+      );
+      el = candidates.find((candidate) => !candidate.closest('[hidden]')) ?? null;
+    } else if (quote) {
+      const candidates = Array.from(
+        root?.querySelectorAll<HTMLElement>('.kp-prose p,.kp-prose pre') ?? [],
+      );
+      el =
+        candidates.find(
+          (candidate) => !candidate.closest('[hidden]') && candidate.textContent?.includes(quote),
+        ) ?? null;
+    }
+    if (!el && (line !== undefined || quote) && attempts < 12) {
+      if (jumpFrame.current !== undefined) cancelAnimationFrame(jumpFrame.current);
+      jumpFrame.current = requestAnimationFrame(() => scrollToSource(line, quote, attempts + 1));
+      return;
+    }
+    if (el) revealSourceElement(el);
+  }
   useEffect(() => {
     const abort = new AbortController();
     setError('');
@@ -198,6 +241,22 @@ export function Reader({
     return () => abort.abort();
   }, [id, attempt]);
   useEffect(() => () => threadRequest.current?.abort(), []);
+  useEffect(
+    () => () => {
+      if (jumpFrame.current !== undefined) cancelAnimationFrame(jumpFrame.current);
+      clearTimeout(jumpTimer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!active || !data?.mail) return;
+    const key = id.toLowerCase();
+    const pending = pendingSourceJumps.get(key);
+    if (!pending) return;
+    pendingSourceJumps.delete(key);
+    setTab('letter');
+    scrollToSource(pending.line, pending.quote);
+  }, [active, data?.mail, id]);
   useLayoutEffect(() => {
     if (!data) return;
     if (tab === 'thread') setKeepDiscussion(true);
@@ -312,24 +371,16 @@ export function Reader({
       if (line) setLineJump({ path, line, sequence: Date.now() });
     } else if (target === id) {
       setTab('letter');
-      requestAnimationFrame(() => {
-        const el =
-          (line
-            ? scroll.current?.querySelector<HTMLElement>('[data-paragraph="' + (line - 1) + '"]')
-            : undefined) ||
-          Array.from(scroll.current?.querySelectorAll<HTMLElement>('.kp-prose p,.kp-prose pre') ?? []).find(
-            (p) => quote && p.textContent?.includes(quote),
-          );
-        if (el) {
-          el.tabIndex = -1;
-          el.focus();
-          el.scrollIntoView({ block: 'center' });
-        }
-      });
+      scrollToSource(line, quote);
     } else {
       const source =
         evidence.find((s) => s.id === target) || thread?.flat.find((n) => n.id === target)?.summary;
-      if (source) select(target, 'title' in source ? source.title : source.baseSubject);
+      if (source) {
+        if (line !== undefined || quote !== undefined) {
+          pendingSourceJumps.set(target.toLowerCase(), { line, quote });
+        }
+        select(target, 'title' in source ? source.title : source.baseSubject);
+      }
     }
     if (overlay) closeAi();
   }

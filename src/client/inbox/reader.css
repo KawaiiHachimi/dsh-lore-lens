@@ -816,6 +816,21 @@
 .kp-analysis .lr-md a:not(.kp-citation) {
   text-underline-offset: 2px;
 }
+.kp-citation-target {
+  animation: kp-citation-flash 1.5s ease;
+  border-radius: 4px;
+}
+@keyframes kp-citation-flash {
+  0%,
+  35% {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  100% {
+    background: transparent;
+    outline: 1px solid transparent;
+  }
+}
 .kp-citation {
   position: relative;
   display: inline-flex;
