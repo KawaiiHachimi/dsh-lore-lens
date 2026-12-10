@@ -37,10 +37,11 @@
 
 正文顶部「开发工具」按钮（代码符号图标）提供：
 
-- **b4 命令快捷复制**：`b4 mbox` / `b4 am` / `b4 shazam`；识别到多个版本时生成 `b4 diff` 对比命令（`b4 am -n ver1/ver2` + `b4 diff -m`）。系列邮件自动以 cover letter 为目标，Message-ID 经过安全校验和 shell 引号处理。
+- **b4 与 Git 命令快捷复制**：`b4 mbox` / `b4 am` / `b4 shazam`，多版本时生成 `b4 diff` 对比命令；以及 `git am` / `git am --3way` 应用导出 mbox、`git show --stat <base-commit>` 和 `git show --stat <Fixes>`。系列邮件自动以 cover letter 为目标，Message-ID 与哈希经过安全校验和 shell 引号处理。
 - **导出 mbox**：导出讨论串或补丁系列为 mboxrd，自动补齐缺失原始邮件、转义 `From ` 行、附带 `From_` 信封行，可直接用于 `git am`、`b4` 或邮件客户端；带封数与体积限制。
 - **在本机运行 b4**：填写本地仓库绝对路径（自动记住），仅允许 `mbox` / `am` / `shazam` 白名单子命令，参数数组启动、不经 shell；`am` / `shazam` 执行前检查 Git 工作树必须干净并二次确认影响；输出、退出码和错误信息在弹窗内展示，带超时与中止处理。
 - **检查补丁系列能否干净应用**：使用临时 Git 索引从 HEAD 开始逐封按顺序检查，不改动真实工作区和暂存区；报告通过数量、失败补丁标题与 git 错误、`base-commit` 是否存在于本地仓库，以及工作树脏提示。
+- **仓库只读信息**：读取本地仓库当前分支、短 HEAD、工作树是否干净及变更列表、最近 5 条提交，以及基线提交是否存在与概要信息。
 
 ### AI 解读与翻译
 
