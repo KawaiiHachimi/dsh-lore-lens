@@ -1693,6 +1693,15 @@
   background: var(--paper);
   font-size: 11px;
 }
+.kp-dev-check {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.kp-dev-output p {
+  margin: 0;
+}
 .kp-dev-confirm p {
   margin: 0;
 }

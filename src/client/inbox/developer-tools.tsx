@@ -33,6 +33,16 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
     stderr: string;
   }>();
   const [runError, setRunError] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [checkResult, setCheckResult] = useState<{
+    clean: boolean;
+    head: string;
+    total: number;
+    applied: number;
+    failed?: { id: string; subject: string; error: string };
+    baseCommit?: { sha: string; present: boolean };
+    warnings: string[];
+  }>();
   const cover = parts.find((part) => part.isCover);
   const seriesTarget = parts.length > 1 ? (cover?.id ?? parts[0]?.id ?? id) : id;
   const commands: { key: string; label: string; description: string; text: string; target: string }[] = [
@@ -161,6 +171,24 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       setRunning(false);
     }
   }
+  async function checkApplies() {
+    const dir = runDir.trim();
+    if (dir === '') {
+      setRunError(t('请填写本地目录的绝对路径。', 'Enter an absolute local directory path.'));
+      return;
+    }
+    writeLocal('b4-dir', dir);
+    setRunError('');
+    setChecking(true);
+    try {
+      const result = await rpc<NonNullable<typeof checkResult>>('series.check', { id, dir });
+      setCheckResult(result);
+    } catch (e) {
+      setRunError(message(e, t));
+    } finally {
+      setChecking(false);
+    }
+  }
   return (
     <Dialog
       title={t('开发工具', 'Developer tools')}
@@ -250,6 +278,62 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
               )}
             </div>
           )}
+          <div className="kp-dev-check">
+            <div className="kp-dev-command-head">
+              <div>
+                <strong>{t('检查能否干净应用', 'Check whether it applies')}</strong>
+                <small>
+                  {t(
+                    '使用临时 Git 索引逐封检查，不会改动工作区和暂存区',
+                    'Checks patches against a temporary Git index; leaves your tree untouched',
+                  )}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="kp-btn"
+                disabled={checking || !runDir.trim()}
+                onClick={() => void checkApplies()}
+              >
+                {checking ? t('检查中…', 'Checking…') : t('检查应用', 'Check')}
+              </button>
+            </div>
+            {checkResult && (
+              <div className="kp-dev-output" role="status">
+                <p>
+                  {checkResult.clean
+                    ? t(
+                        `可在 HEAD ${checkResult.head} 上干净应用 ${checkResult.applied}/${checkResult.total} 个补丁。`,
+                        `All ${checkResult.applied}/${checkResult.total} patches apply cleanly onto ${checkResult.head}.`,
+                      )
+                    : t(
+                        `前 ${checkResult.applied}/${checkResult.total} 个补丁可应用，在“${checkResult.failed?.subject ?? ''}”失败。`,
+                        `${checkResult.applied}/${checkResult.total} applied, failed at "${checkResult.failed?.subject ?? ''}".`,
+                      )}
+                </p>
+                {checkResult.baseCommit && (
+                  <small>
+                    {checkResult.baseCommit.present
+                      ? t('基线提交已在本地仓库中：', 'Base commit is present: ') +
+                        checkResult.baseCommit.sha.slice(0, 12)
+                      : t('基线提交不在本地仓库中：', 'Base commit is missing: ') +
+                        checkResult.baseCommit.sha.slice(0, 12)}
+                  </small>
+                )}
+                {checkResult.warnings.includes('dirty-worktree') && (
+                  <small>
+                    {t(
+                      '提示：当前工作树有未提交改动，但检查使用临时索引，不受影响。',
+                      'Note: your work tree has uncommitted changes; the check uses a temporary index.',
+                    )}
+                  </small>
+                )}
+                {checkResult.failed?.error && (
+                  <pre className="kp-dev-code">{checkResult.failed.error}</pre>
+                )}
+              </div>
+            )}
+          </div>
         </div>
         <div className="kp-dev-export">
           <div className="kp-dev-command-head">

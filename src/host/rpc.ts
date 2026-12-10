@@ -18,6 +18,7 @@ import {
   runB4,
   type B4RunCommand,
 } from './b4-run.js';
+import { checkSeriesApplies, type PatchCandidate } from './series-check.js';
 
 export interface RpcDeps {
   ctx: any;
@@ -448,6 +449,47 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
             command: command as B4RunCommand,
             messageId: mailId,
             confirm,
+            signal,
+          });
+          return ok(result);
+        } catch (error) {
+          if (error instanceof B4RunError) return fail(error.code, error.message);
+          return fail('lore-lens/run-failed', error instanceof Error ? error.message : String(error));
+        }
+      }
+      case 'series.check': {
+        const mailId = str(params.id, 500);
+        const dir = str(params.dir, 4096);
+        if (mailId === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        if (dir === undefined) return fail('lore-lens/INVALID_INPUT', 'dir is required');
+        try {
+          const parts = store.seriesPartsFor(mailId);
+          const ids = parts.length > 0 ? parts.map((part) => part.id) : [mailId];
+          if (ids.length > 200) return fail('lore-lens/too-large', 'Series has too many patches');
+          const patches: PatchCandidate[] = [];
+          let baseCommit: string | undefined;
+          for (const partId of ids) {
+            signal?.throwIfAborted();
+            const ensured = await engine.ensureMail(partId, { fetch: true, signal });
+            const parsed = ensured.mail ?? (await store.getParsedMail(partId));
+            if (parsed === undefined) continue;
+            const trailers = parsed.patch?.trailers ?? {};
+            const base = trailers['Base-commit'] ?? trailers['base-commit'];
+            if (baseCommit === undefined && base && /^[0-9a-f]{7,40}$/i.test(base[0])) {
+              baseCommit = base[0];
+            }
+            if (parsed.patch?.isPatch && parsed.patch.diffText.trim() !== '') {
+              patches.push({
+                id: parsed.id,
+                subject: parsed.subject,
+                diffText: parsed.patch.diffText,
+              });
+            }
+          }
+          const result = await checkSeriesApplies({
+            dir,
+            patches,
+            ...(baseCommit === undefined ? {} : { baseCommit }),
             signal,
           });
           return ok(result);
