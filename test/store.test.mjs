@@ -16,6 +16,7 @@ test('store persists mails, flags, settings, views and clears cache safely', asy
     await store.upsertParsedMail(mail, raw);
     store.setFavorite(mail.id, true);
     store.setRead(mail.id, true);
+    store.setFlags('watch', [mail.id], true);
     store.updateSettings({ watchedLists: ['linux-block'], pageSize: 42, http: { baseUrl: 'https://lore.kernel.org', userAgent: 'custom-ua', timeoutMs: 5000, minIntervalMs: 200 } });
     const view = store.saveView({ name: 'My view', query: 'type:patch', mode: 'patch' });
     assert.ok(view.id);
@@ -31,6 +32,7 @@ test('store persists mails, flags, settings, views and clears cache safely', asy
     assert.equal(reloaded.getSettings().http.userAgent, 'custom-ua');
     assert.equal(reloaded.isFavorite(mail.id), true);
     assert.equal(reloaded.isRead(mail.id), true);
+    assert.ok(reloaded.getFlags().watch[mail.id.toLowerCase()] !== undefined);
     assert.ok(reloaded.listViews().some(v => v.id === view.id));
     const parsed = await reloaded.getParsedMail(mail.id);
     assert.ok(parsed);
