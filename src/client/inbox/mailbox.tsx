@@ -164,6 +164,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const [notice, setNotice] = useState('');
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
   const search = useRef<HTMLInputElement>(null);
+  const [searchPanel, setSearchPanel] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const catalogExtra = [
     ...new Set([
@@ -347,6 +348,45 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     }
     setCursor(0);
   }
+  const quickSearches: { label: string; expr: string }[] = [
+    { label: t('未读', 'Unread'), expr: 'is:unread' },
+    { label: t('补丁', 'Patches'), expr: 'is:patch' },
+    { label: t('有改动文件', 'With files'), expr: 'has:files' },
+    { label: t('有回复', 'Replies'), expr: 'is:reply' },
+    { label: t('已收藏', 'Starred'), expr: 'is:favorite' },
+    { label: t('最近 7 天', 'Last 7 days'), expr: 'since:7d' },
+    { label: t('自动测试', 'Bots / CI'), expr: 'is:bot' },
+    { label: t('系列说明', 'Cover letters'), expr: 'is:cover' },
+  ];
+  const syntaxHints: { label: string; insert: string }[] = [
+    { label: 'author:', insert: 'author:' },
+    { label: 'subject:', insert: 'subject:' },
+    { label: 'body:', insert: 'body:' },
+    { label: 'path:', insert: 'path:' },
+    { label: 'list:', insert: 'list:' },
+    { label: 'type:', insert: 'type:' },
+    { label: 'since:', insert: 'since:' },
+    { label: 'v<版本>', insert: 'v2' },
+    { label: 'has:diff', insert: 'has:diff' },
+    { label: 'is:unread', insert: 'is:unread' },
+  ];
+  function applyQuickSearch(expr: string) {
+    const current = box.draft.trim();
+    const next = current === '' ? expr : `(${current}) AND ${expr}`;
+    setSearchPanel(false);
+    box.applyQuery(next);
+  }
+  function insertHint(token: string) {
+    const current = box.draft;
+    const spacer = current === '' || /\s$/.test(current) ? '' : ' ';
+    box.setDraft(current + spacer + token);
+    setSearchPanel(true);
+    requestAnimationFrame(() => search.current?.focus());
+  }
+  function pickRecent(term: string) {
+    setSearchPanel(false);
+    box.applyQuery(term);
+  }
   function clearFilters() {
     box.applyQuery('');
     box.setFilter('all');
@@ -495,18 +535,28 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           <Icon name="down" size={14} />
         </label>
         <div className="kp-search-row">
+          <div
+            className="kp-search-wrap"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node)) setSearchPanel(false);
+            }}
+          >
           <label className="kp-search" title={t('按 / 快速聚焦搜索', 'Press / to focus search')}>
             <Icon name="search" />
             <input
               ref={search}
               list="kp-search-history"
+              onFocus={() => setSearchPanel(true)}
+              onClick={() => setSearchPanel(true)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
                 if (e.key === 'Escape') {
                   pendingEnter.current = undefined;
+                  setSearchPanel(false);
                   box.applyQuery('');
                 } else if (e.key === 'Enter') {
                   e.preventDefault();
+                  setSearchPanel(false);
                   const wanted = box.draft.trim();
                   if (box.loadedKey === box.listKey && wanted === box.query && !box.busy) {
                     if (box.rows[0]) open(box.rows[0]);
@@ -528,6 +578,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
               onChange={(e) => {
                 pendingEnter.current = undefined;
                 box.setDraft(e.target.value);
+                setSearchPanel(true);
                 setScreen('inbox');
                 setCollapsed(false);
               }}
@@ -539,6 +590,64 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             </datalist>
             <kbd className="kp-search-kbd" aria-hidden="true">/</kbd>
           </label>
+          {searchPanel && (
+            <div className="kp-search-panel" role="dialog" aria-label={t('高级搜索', 'Advanced search')}>
+              <section>
+                <h4>{t('快速筛选', 'Quick filters')}</h4>
+                <div className="kp-search-chips">
+                  {quickSearches.map((item) => (
+                    <button
+                      key={item.expr}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyQuickSearch(item.expr)}
+                    >
+                      {item.label} <code>{item.expr}</code>
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section>
+                <h4>{t('字段与语法', 'Fields and syntax')}</h4>
+                <div className="kp-search-chips">
+                  {syntaxHints.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertHint(item.insert)}
+                    >
+                      <code>{item.label}</code>
+                    </button>
+                  ))}
+                </div>
+                <p className="kp-muted">
+                  {t(
+                    '支持引号短语、AND / OR / NOT 和括号，例如 author:"li" AND is:patch。',
+                    'Phrases, AND / OR / NOT and parentheses are supported, e.g. author:"li" AND is:patch.',
+                  )}
+                </p>
+              </section>
+              {box.searchHistory.length > 0 && (
+                <section>
+                  <h4>{t('最近搜索', 'Recent searches')}</h4>
+                  <div className="kp-search-chips">
+                    {box.searchHistory.slice(0, 6).map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => pickRecent(term)}
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
+          </div>
         </div>
         <div className="kp-secondary-controls">
           <Tool
