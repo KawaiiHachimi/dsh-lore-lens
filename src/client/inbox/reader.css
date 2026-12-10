@@ -299,6 +299,11 @@
   font: inherit;
   font-size: 12px;
 }
+.kp .kp-search input::-webkit-calendar-picker-indicator,
+.kp .kp-search input::-webkit-search-decoration,
+.kp .kp-search input::-webkit-search-cancel-button {
+  display: none;
+}
 .kp input:not([type='checkbox']):focus,
 .kp select:focus,
 .kp textarea:focus {

@@ -532,7 +532,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 ))}
             </optgroup>
           </select>
-          <Icon name="caretDown" size={12} />
+          <Icon name="down" size={14} />
         </label>
         <div className="kp-search-row">
           <div
@@ -545,7 +545,6 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             <Icon name="search" />
             <input
               ref={search}
-              list="kp-search-history"
               onFocus={() => setSearchPanel(true)}
               onClick={() => setSearchPanel(true)}
               onKeyDown={(e) => {
@@ -583,11 +582,6 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                 setCollapsed(false);
               }}
             />
-            <datalist id="kp-search-history">
-              {box.searchHistory.map((term) => (
-                <option key={term} value={term} />
-              ))}
-            </datalist>
             <kbd className="kp-search-kbd" aria-hidden="true">/</kbd>
           </label>
           {searchPanel && (
@@ -836,7 +830,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   aria-expanded={savedOpen}
                   onClick={() => setSavedOpen(!savedOpen)}
                 >
-                  {t('视图', 'Views')} <Icon name="caretDown" size={10} />
+                  {t('视图', 'Views')} <Icon name="down" size={12} />
                 </button>
               )}
               <span className="kp-flex" />
