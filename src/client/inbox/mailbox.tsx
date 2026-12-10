@@ -332,6 +332,21 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     setCursor(target);
     list.current?.querySelector<HTMLButtonElement>('[data-index="' + target + '"]')?.focus();
   }
+  function scrollListToTop() {
+    const el = list.current;
+    if (!el) return;
+    positions.current.set(box.listKey, 0);
+    savedPosition.current = 0;
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof el.scrollTo === 'function') {
+      el.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    } else {
+      el.scrollTop = 0;
+    }
+    setCursor(0);
+  }
   function clearFilters() {
     box.applyQuery('');
     box.setFilter('all');
@@ -692,6 +707,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   key={id}
                   aria-pressed={box.filter === id}
                   onClick={() => box.setFilter(id)}
+                  onDoubleClick={(e) => {
+                    e.preventDefault();
+                    scrollListToTop();
+                  }}
                 >
                   <Icon name={icon} size={14} />
                   {label}
