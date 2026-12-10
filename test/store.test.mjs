@@ -109,6 +109,28 @@ test('settings sanitization clamps values and validates selections', () => {
       assert.equal(sanitized.http.baseUrl, base.http.baseUrl);
       assert.equal(sanitized.http.timeoutMs, 2000);
       assert.equal(sanitized.http.userAgent, base.http.userAgent);
+      const extended = sanitizeSettingsInput(
+        {
+          ...base,
+          autoSync: false,
+          markReadOnOpen: false,
+          translationProvider: 'tp',
+          translationModel: 'tm',
+          translationReasoningEffort: 'high',
+          listMode: 'mail',
+          diffMode: 'split',
+          pageSize: 80,
+        },
+        base,
+      );
+      assert.equal(extended.autoSync, false);
+      assert.equal(extended.markReadOnOpen, false);
+      assert.equal(extended.translationProvider, 'tp');
+      assert.equal(extended.translationModel, 'tm');
+      assert.equal(extended.translationReasoningEffort, 'high');
+      assert.equal(extended.listMode, 'mail');
+      assert.equal(extended.diffMode, 'split');
+      assert.equal(extended.pageSize, 80);
       store.dispose();
     } finally {
       await r(storeDir, { recursive: true, force: true });

@@ -1594,6 +1594,18 @@
   color: var(--ink);
   font-size: 11px;
 }
+.kp-settings-group {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0 2px;
+  border-top: 1px solid var(--line);
+}
+.kp-settings-group > h4 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+}
 .kp-form {
   display: grid;
   gap: 14px;

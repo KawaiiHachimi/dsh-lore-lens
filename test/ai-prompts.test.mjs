@@ -30,10 +30,33 @@ test('translation prompts stay concise and preserve formatting rules', () => {
 test('AI settings default to low reasoning effort', () => {
   const base = defaultSettings();
   assert.equal(base.aiReasoningEffort, 'low');
+  assert.equal(base.translationReasoningEffort, 'low');
+  assert.equal(base.autoSync, true);
+  assert.equal(base.markReadOnOpen, true);
   assert.equal(sanitizeSettingsInput({ aiReasoningEffort: 'high' }, base).aiReasoningEffort, 'high');
+  assert.equal(
+    sanitizeSettingsInput({ translationReasoningEffort: 'medium' }, base).translationReasoningEffort,
+    'medium',
+  );
   assert.equal(sanitizeSettingsInput({ aiReasoningEffort: 'invalid' }, base).aiReasoningEffort, 'low');
   const resolved = resolveModel({}, { getSettings: () => ({ ...base, aiProvider: 'p', aiModel: 'm' }) });
   assert.equal(resolved.reasoningEffort, 'low');
+  const translated = resolveModel(
+    {},
+    {
+      getSettings: () => ({
+        ...base,
+        aiProvider: 'ap',
+        aiModel: 'am',
+        translationProvider: 'tp',
+        translationModel: 'tm',
+        translationReasoningEffort: 'high',
+      }),
+    },
+    undefined,
+    'translate',
+  );
+  assert.deepEqual(translated, { provider: 'tp', model: 'tm', reasoningEffort: 'high' });
 });
 
 test('selection translation skips unrelated mail context', async () => {
@@ -53,7 +76,14 @@ test('selection translation skips unrelated mail context', async () => {
     ].join('\n'));
     const mail = parseRawMail(raw, { list: 'linux-block', source: 'test' });
     await store.upsertParsedMail(mail, raw);
-    store.updateSettings({ aiProvider: 'provider', aiModel: 'model' });
+    store.updateSettings({
+      aiProvider: 'analysis-provider',
+      aiModel: 'analysis-model',
+      aiReasoningEffort: 'low',
+      translationProvider: 'translate-provider',
+      translationModel: 'translate-model',
+      translationReasoningEffort: 'low',
+    });
     const request = {
       mailId: mail.id,
       action: 'translate',
@@ -66,11 +96,32 @@ test('selection translation skips unrelated mail context', async () => {
     assert.ok(prepared.prompt.includes('[[P1]] Hello world'));
     assert.ok(!prepared.prompt.includes('UNIQUE_BODY_MARKER'));
     assert.equal(prepared.model.reasoningEffort, 'low');
+    assert.equal(prepared.model.provider, 'translate-provider');
+    assert.equal(prepared.model.model, 'translate-model');
 
-    store.updateSettings({ aiReasoningEffort: 'high' });
+    const analysis = await prepareAiCall({}, store, {
+      mailId: mail.id,
+      action: 'explain',
+      scope: 'mail',
+      language: 'zh',
+    });
+    assert.equal(analysis.model.provider, 'analysis-provider');
+    assert.equal(analysis.model.model, 'analysis-model');
+    assert.equal(analysis.model.reasoningEffort, 'low');
+
+    store.updateSettings({ translationReasoningEffort: 'high' });
     const high = await prepareAiCall({}, store, request);
     assert.equal(high.model.reasoningEffort, 'high');
+    assert.equal(high.model.provider, 'translate-provider');
     assert.notEqual(high.cacheKey, prepared.cacheKey);
+
+    const analysisAfter = await prepareAiCall({}, store, {
+      mailId: mail.id,
+      action: 'explain',
+      scope: 'mail',
+      language: 'zh',
+    });
+    assert.equal(analysisAfter.model.reasoningEffort, 'low');
   } finally {
     store.dispose();
     await rm(dir, { recursive: true, force: true });

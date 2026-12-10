@@ -91,6 +91,7 @@ export function defaultSettings() {
             minIntervalMs: 120,
         },
         syncIntervalMinutes: 5,
+        autoSync: true,
         pageSize: 50,
         initialPageSize: 50,
         watchedLists: ['linux-pm', 'amd-gfx', 'linux-block', 'netdev'],
@@ -98,12 +99,16 @@ export function defaultSettings() {
         diffMode: 'unified',
         hideBots: false,
         loadRemoteImages: false,
+        markReadOnOpen: true,
         locale: 'auto',
         aiProvider: '',
         aiModel: '',
         aiLanguage: 'auto',
         aiReasoningEffort: 'low',
         aiContextBudget: 24_000,
+        translationProvider: '',
+        translationModel: '',
+        translationReasoningEffort: 'low',
     };
 }
 function isRecord(value) {
@@ -163,6 +168,8 @@ export function sanitizeSettingsInput(input, current) {
     }
     if (input.syncIntervalMinutes !== undefined)
         next.syncIntervalMinutes = clampNumber(input.syncIntervalMinutes, 1, 1440, base.syncIntervalMinutes);
+    if (typeof input.autoSync === 'boolean')
+        next.autoSync = input.autoSync;
     if (input.pageSize !== undefined)
         next.pageSize = Math.round(clampNumber(input.pageSize, 20, 200, base.pageSize));
     if (input.initialPageSize !== undefined)
@@ -185,16 +192,27 @@ export function sanitizeSettingsInput(input, current) {
         next.hideBots = input.hideBots;
     if (typeof input.loadRemoteImages === 'boolean')
         next.loadRemoteImages = input.loadRemoteImages;
+    if (typeof input.markReadOnOpen === 'boolean')
+        next.markReadOnOpen = input.markReadOnOpen;
     if (input.locale === 'auto' || input.locale === 'zh' || input.locale === 'en')
         next.locale = input.locale;
     if (typeof input.aiProvider === 'string')
         next.aiProvider = input.aiProvider.trim();
     if (typeof input.aiModel === 'string')
         next.aiModel = input.aiModel.trim();
+    if (typeof input.translationProvider === 'string')
+        next.translationProvider = input.translationProvider.trim();
+    if (typeof input.translationModel === 'string')
+        next.translationModel = input.translationModel.trim();
     if (input.aiLanguage === 'auto' || input.aiLanguage === 'zh' || input.aiLanguage === 'en')
         next.aiLanguage = input.aiLanguage;
     if (input.aiReasoningEffort === 'low' || input.aiReasoningEffort === 'medium' || input.aiReasoningEffort === 'high') {
         next.aiReasoningEffort = input.aiReasoningEffort;
+    }
+    if (input.translationReasoningEffort === 'low' ||
+        input.translationReasoningEffort === 'medium' ||
+        input.translationReasoningEffort === 'high') {
+        next.translationReasoningEffort = input.translationReasoningEffort;
     }
     if ('followUpPrompts' in input) {
         if (input.followUpPrompts === null) {

@@ -58,6 +58,32 @@ export function Preferences({
     file: ['代码文件', 'File'],
   };
   const scopeOrder: FollowUpPromptScope[] = ['mail', 'patch', 'discuss', 'series', 'thread', 'file'];
+  const modelSelect = (
+    provider: string,
+    model: string,
+    onChange: (provider: string, model: string) => void,
+  ) => (
+    <select
+      value={JSON.stringify([provider, model])}
+      onChange={(e) => {
+        const [nextProvider, nextModel] = JSON.parse(e.target.value);
+        onChange(nextProvider, nextModel);
+      }}
+    >
+      <option value={'["",""]'}>
+        {t('DSH 默认模型', 'DSH default') +
+          (models?.defaultSelection ? ' · ' + models.defaultSelection.model : '')}
+      </option>
+      {model && !models?.models.some((item) => item.provider === provider && item.id === model) && (
+        <option value={JSON.stringify([provider, model])}>{model}</option>
+      )}
+      {models?.models.map((item) => (
+        <option key={item.provider + '/' + item.id} value={JSON.stringify([item.provider, item.id])}>
+          {item.providerName} · {item.name}
+        </option>
+      ))}
+    </select>
+  );
   useEffect(() => {
     if (tab !== 'reading') return;
     const controller = new AbortController();
@@ -249,6 +275,14 @@ export function Preferences({
                 onChange={(e) => update('syncIntervalMinutes', Number(e.target.value))}
               />
             </label>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.autoSync}
+                onChange={(e) => update('autoSync', e.target.checked)}
+              />
+              {t('自动同步订阅归档', 'Sync subscriptions automatically')}
+            </label>
           </>
         )}
         {tab === 'reading' && (
@@ -275,41 +309,112 @@ export function Preferences({
                 <option value="en">English</option>
               </select>
             </label>
-            <label>
-              {t('阅读模型', 'Reading model')}
-              <select
-                value={JSON.stringify([draft.aiProvider, draft.aiModel])}
-                onChange={(e) => {
-                  const [aiProvider, aiModel] = JSON.parse(e.target.value);
-                  setDraft((v) => ({ ...v, aiProvider, aiModel }));
-                }}
-              >
-                <option value={'["",""]'}>
-                  {t('DSH 默认模型', 'DSH default') +
-                    (models?.defaultSelection ? ' · ' + models.defaultSelection.model : '')}
-                </option>
-                {draft.aiModel &&
-                  !models?.models.some((m) => m.provider === draft.aiProvider && m.id === draft.aiModel) && (
-                    <option value={JSON.stringify([draft.aiProvider, draft.aiModel])}>{draft.aiModel}</option>
+            <div className="kp-settings-group">
+              <h4>{t('AI 解读', 'AI analysis')}</h4>
+              <label>
+                {t('解读模型', 'Analysis model')}
+                {modelSelect(draft.aiProvider, draft.aiModel, (aiProvider, aiModel) =>
+                  setDraft((v) => ({ ...v, aiProvider, aiModel })),
+                )}
+              </label>
+              <label>
+                {t('解读思考强度', 'Analysis reasoning effort')}
+                <select
+                  value={draft.aiReasoningEffort}
+                  onChange={(e) => update('aiReasoningEffort', e.target.value as Settings['aiReasoningEffort'])}
+                >
+                  <option value="low">{t('低（默认，更快）', 'Low (default, faster)')}</option>
+                  <option value="medium">{t('中', 'Medium')}</option>
+                  <option value="high">{t('高', 'High')}</option>
+                </select>
+              </label>
+              <label>
+                {t('AI 上下文预算', 'AI context budget')}
+                <select
+                  value={String(draft.aiContextBudget)}
+                  onChange={(e) => update('aiContextBudget', Number(e.target.value))}
+                >
+                  {![8000, 16000, 24000, 48000, 80000, 120000].includes(draft.aiContextBudget) && (
+                    <option value={String(draft.aiContextBudget)}>
+                      {Math.round(draft.aiContextBudget / 1000)}k tokens
+                    </option>
                   )}
-                {models?.models.map((m) => (
-                  <option key={m.provider + '/' + m.id} value={JSON.stringify([m.provider, m.id])}>
-                    {m.providerName} · {m.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {t('思考强度', 'Reasoning effort')}
-              <select
-                value={draft.aiReasoningEffort}
-                onChange={(e) => update('aiReasoningEffort', e.target.value as Settings['aiReasoningEffort'])}
-              >
-                <option value="low">{t('低（默认，更快）', 'Low (default, faster)')}</option>
-                <option value="medium">{t('中', 'Medium')}</option>
-                <option value="high">{t('高', 'High')}</option>
-              </select>
-            </label>
+                  <option value="8000">8k tokens</option>
+                  <option value="16000">16k tokens</option>
+                  <option value="24000">24k tokens</option>
+                  <option value="48000">48k tokens</option>
+                  <option value="80000">80k tokens</option>
+                  <option value="120000">120k tokens</option>
+                </select>
+              </label>
+            </div>
+            <div className="kp-settings-group">
+              <h4>{t('正文与讨论翻译', 'Translation')}</h4>
+              <label>
+                {t('翻译模型', 'Translation model')}
+                {modelSelect(draft.translationProvider, draft.translationModel, (translationProvider, translationModel) =>
+                  setDraft((v) => ({ ...v, translationProvider, translationModel })),
+                )}
+              </label>
+              <label>
+                {t('翻译思考强度', 'Translation reasoning effort')}
+                <select
+                  value={draft.translationReasoningEffort}
+                  onChange={(e) =>
+                    update(
+                      'translationReasoningEffort',
+                      e.target.value as Settings['translationReasoningEffort'],
+                    )
+                  }
+                >
+                  <option value="low">{t('低（默认，更快）', 'Low (default, faster)')}</option>
+                  <option value="medium">{t('中', 'Medium')}</option>
+                  <option value="high">{t('高', 'High')}</option>
+                </select>
+              </label>
+            </div>
+            <div className="kp-settings-group">
+              <h4>{t('阅读习惯', 'Reading habits')}</h4>
+              <label>
+                {t('默认列表显示', 'Default list view')}
+                <select
+                  value={draft.listMode}
+                  onChange={(e) => update('listMode', e.target.value as Settings['listMode'])}
+                >
+                  <option value="topic">{t('按讨论主题', 'Discussion topic')}</option>
+                  <option value="mail">{t('逐封邮件', 'Individual messages')}</option>
+                  <option value="patch">{t('只看补丁', 'Patches only')}</option>
+                </select>
+              </label>
+              <label>
+                {t('默认代码差异布局', 'Default diff layout')}
+                <select
+                  value={draft.diffMode}
+                  onChange={(e) => update('diffMode', e.target.value as Settings['diffMode'])}
+                >
+                  <option value="unified">{t('单列差异', 'Unified diff')}</option>
+                  <option value="split">{t('双列对照', 'Side-by-side diff')}</option>
+                </select>
+              </label>
+              <label>
+                {t('每次加载邮件数', 'Messages per page')}
+                <input
+                  type="number"
+                  min="20"
+                  max="200"
+                  value={draft.pageSize}
+                  onChange={(e) => update('pageSize', Number(e.target.value))}
+                />
+              </label>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.markReadOnOpen}
+                  onChange={(e) => update('markReadOnOpen', e.target.checked)}
+                />
+                {t('打开邮件后自动标记已读', 'Mark messages as read when opened')}
+              </label>
+            </div>
             <label className="kp-check">
               <input
                 type="checkbox"

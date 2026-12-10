@@ -74,14 +74,24 @@ export async function listAvailableModels(ctx: any): Promise<ModelListResult> {
   return { models, ...(defaultSelection === undefined ? {} : { defaultSelection }) };
 }
 
-export function resolveModel(ctx: any, store: Store, override?: { provider?: string; model?: string }): ModelSelection {
+export function resolveModel(
+  ctx: any,
+  store: Store,
+  override?: { provider?: string; model?: string },
+  action?: AiAction,
+): ModelSelection {
   const settings = store.getSettings();
-  const reasoningEffort = settings.aiReasoningEffort ?? 'low';
+  const translation = action === 'translate';
+  const configuredProvider = translation ? settings.translationProvider : settings.aiProvider;
+  const configuredModel = translation ? settings.translationModel : settings.aiModel;
+  const reasoningEffort = translation
+    ? (settings.translationReasoningEffort ?? 'low')
+    : (settings.aiReasoningEffort ?? 'low');
   if (override?.provider && override?.model) {
     return { provider: override.provider, model: override.model, reasoningEffort };
   }
-  if (settings.aiProvider && settings.aiModel) {
-    return { provider: settings.aiProvider, model: settings.aiModel, reasoningEffort };
+  if (configuredProvider && configuredModel) {
+    return { provider: configuredProvider, model: configuredModel, reasoningEffort };
   }
   const defaults = typeof ctx.get === 'function' ? ctx.get('agentDefaultModel') : undefined;
   const selection = defaults?.currentSelection?.();
@@ -206,7 +216,7 @@ export async function prepareAiCall(ctx: any, store: Store, request: AiRequest):
   const model = resolveModel(ctx, store, {
     ...(request.provider === undefined ? {} : { provider: request.provider }),
     ...(request.model === undefined ? {} : { model: request.model }),
-  });
+  }, request.action);
   const requestedLanguage = request.language ?? settings.aiLanguage;
   const language: 'zh' | 'en' = requestedLanguage === 'zh' || requestedLanguage === 'en'
     ? requestedLanguage

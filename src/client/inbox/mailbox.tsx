@@ -250,10 +250,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
         ? box.selected
         : undefined);
     const related = relatedRow?.memberIds ?? [activeId];
-    void box.markRead(related);
+    if (box.settings.markReadOnOpen !== false) void box.markRead(related);
     const watched = related.filter((id) => box.flags.watch?.[id.toLowerCase()] !== undefined);
     if (watched.length > 0) void box.watch(watched, true);
-  }, [opened, activeId, box.markRead, box.watch]);
+  }, [opened, activeId, box.markRead, box.watch, box.settings.markReadOnOpen]);
   const fields = splitFilter(box.draft);
   const notify = useCallback((text: string) => {
     clearTimeout(noticeTimer.current);

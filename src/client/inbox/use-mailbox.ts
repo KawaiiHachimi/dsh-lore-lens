@@ -350,6 +350,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     [scope, settings.watchedLists, formatError],
   );
   useEffect(() => {
+    if (!settings.autoSync) return;
     let cancelled = false;
     async function initialSync() {
       if (syncTask.current) await syncTask.current;
@@ -363,7 +364,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
       cancelled = true;
       clearInterval(timer);
     };
-  }, [sync, settings.syncIntervalMinutes]);
+  }, [sync, settings.syncIntervalMinutes, settings.autoSync]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -515,6 +516,14 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
   }
   function applySettings(next: Settings) {
     if (next.hideBots !== settings.hideBots) pages.current.clear();
+    if (next.diffMode !== settings.diffMode) {
+      setDiffMode(next.diffMode);
+      saveUi({ diffMode: next.diffMode });
+    }
+    if (next.listMode !== settings.listMode) {
+      setMode(next.listMode);
+      saveUi({ listMode: next.listMode });
+    }
     setSettings(next);
   }
   return {

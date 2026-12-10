@@ -36,6 +36,7 @@ export interface Settings {
   http: HttpProviderConfig;
   nntp: NntpProviderConfig;
   syncIntervalMinutes: number;
+  autoSync: boolean;
   pageSize: number;
   initialPageSize: number;
   watchedLists: string[];
@@ -43,12 +44,16 @@ export interface Settings {
   diffMode: DiffMode;
   hideBots: boolean;
   loadRemoteImages: boolean;
+  markReadOnOpen: boolean;
   locale: 'auto' | 'zh' | 'en';
   aiProvider: string;
   aiModel: string;
   aiLanguage: 'zh' | 'en' | 'auto';
   aiReasoningEffort: 'low' | 'medium' | 'high';
   aiContextBudget: number;
+  translationProvider: string;
+  translationModel: string;
+  translationReasoningEffort: 'low' | 'medium' | 'high';
   followUpPrompts?: FollowUpPromptPreset[];
 }
 
