@@ -336,6 +336,7 @@ export class SyncEngine {
     const mode = request.mode || settings.listMode;
     const limit = Math.max(1, Math.min(request.limit ?? settings.pageSize, 200));
     const hideBots = settings.hideBots === true;
+    const watchMatch = this.watchMatcher();
     const filterSummaries = (): MailSummary[] => {
       const all = this.store.allSummaries();
       const filtered = all.filter(summary => {
@@ -345,6 +346,7 @@ export class SyncEngine {
         if (request.readFilter === 'favorite' && !this.store.isFavorite(summary.id)) return false;
         if (request.readFilter === 'patch' && !isPatchLike(summary)) return false;
         if (request.readFilter === 'unread' && this.store.isRead(summary.id)) return false;
+        if (request.readFilter === 'watch' && !watchMatch(summary)) return false;
         if (mode === 'patch' && !isPatchLike(summary)) return false;
         return evaluateQuery(ast, summary, {
           now: Date.now(),
@@ -433,6 +435,7 @@ export class SyncEngine {
     const explicitList = request.list?.trim().toLowerCase() || undefined;
     const mode = request.mode || settings.listMode;
     const hideBots = settings.hideBots === true;
+    const watchMatch = this.watchMatcher();
     return this.store.allSummaries().filter(summary => {
       if (explicitList && summary.list.toLowerCase() !== explicitList) return false;
       if (summary.pending && !request.includeNew) return false;
@@ -440,6 +443,7 @@ export class SyncEngine {
       if (request.readFilter === 'favorite' && !this.store.isFavorite(summary.id)) return false;
       if (request.readFilter === 'patch' && !isPatchLike(summary)) return false;
       if (request.readFilter === 'unread' && this.store.isRead(summary.id)) return false;
+      if (request.readFilter === 'watch' && !watchMatch(summary)) return false;
       if (mode === 'patch' && !isPatchLike(summary)) return false;
       return evaluateQuery(ast, summary, {
         now: Date.now(),
@@ -542,6 +546,23 @@ export class SyncEngine {
       topics.push(topic);
     }
     return topics;
+  }
+
+  private watchMatcher(): (summary: MailSummary) => boolean {
+    const keys = new Set(Object.keys(this.store.getFlags().watch ?? {}).map((key) => key.toLowerCase()));
+    if (keys.size === 0) return () => false;
+    const roots = new Set<string>();
+    const series = new Set<string>();
+    for (const summary of this.store.allSummaries()) {
+      if (!keys.has(normalizeMsgIdKey(summary.id))) continue;
+      roots.add(normalizeMsgIdKey(this.store.rootId(summary.id)));
+      if (summary.seriesKey) series.add(summary.seriesKey);
+    }
+    return (summary) => {
+      if (keys.has(normalizeMsgIdKey(summary.id))) return true;
+      if (roots.has(normalizeMsgIdKey(this.store.rootId(summary.id)))) return true;
+      return Boolean(summary.seriesKey && series.has(summary.seriesKey));
+    };
   }
 
   async ensureMail(id: string, options: { fetch?: boolean; signal?: AbortSignal } = {}): Promise<{ summary: MailSummary; mail?: ParsedMail; cached: boolean; providerId?: ProviderId; error?: string; errorKind?: string }> {

@@ -215,6 +215,7 @@ export function Reader({
   const title = summary?.baseSubject || (row.id === id ? row.title : '');
   const star = !!box.flags.favorite[id.toLowerCase()];
   const read = !!box.flags.read?.[id.toLowerCase()];
+  const watched = box.flags.watch?.[id.toLowerCase()] !== undefined;
   const thread = data?.thread;
   const files = mail?.patch.files || [];
   const revisions = data?.revisions?.items || [];
@@ -464,6 +465,12 @@ export function Reader({
               label={read ? t('标记未读', 'Mark as unread') : t('标记已读', 'Mark as read')}
               active={read}
               onClick={() => void box.markRead(id, !read)}
+            />
+            <Tool
+              icon="bell"
+              label={watched ? t('取消关注', 'Unfollow updates') : t('关注讨论更新', 'Follow updates')}
+              active={watched}
+              onClick={() => void box.watch(id, !watched)}
             />
             <Tool
               icon="hash"

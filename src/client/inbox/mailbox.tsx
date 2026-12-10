@@ -223,8 +223,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     if (root && (opened || box.bookmark?.row.id === root.id)) writeLocal('reading', { row: root, trail });
   }, [root, trail, opened]);
   useEffect(() => {
-    if (opened && activeId) void box.markRead(activeId);
-  }, [opened, activeId, box.markRead]);
+    if (!opened || !activeId) return;
+    void box.markRead(activeId);
+    if (box.flags.watch?.[activeId.toLowerCase()] !== undefined) void box.watch(activeId, true);
+  }, [opened, activeId, box.markRead, box.watch]);
   const fields = splitFilter(box.draft);
   const notify = useCallback((text: string) => {
     clearTimeout(noticeTimer.current);
@@ -643,6 +645,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   ['all', 'inbox', t('全部邮件', 'All mail')],
                   ['unread', 'envelope', t('未读', 'Unread')],
                   ['favorite', 'star', t('收藏', 'Starred')],
+                  ['watch', 'bell', t('关注', 'Watched')],
                 ] as const
               ).map(([id, icon, label]) => (
                 <button
@@ -780,6 +783,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
               const members = row.memberIds ?? [row.id];
               const starred = members.some((id) => box.flags.favorite[id.toLowerCase()]);
               const unread = members.some((id) => !box.flags.read?.[id.toLowerCase()]);
+              const watchNew = members.some((id) => {
+                const watchedAt = box.flags.watch?.[id.toLowerCase()];
+                return watchedAt !== undefined && row.date > watchedAt;
+              });
               const stamp = formatRowDate(row.date);
               const next = stamp.heading;
               const nested = row === listing.nested;
@@ -843,6 +850,12 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                           row.authorEmail && row.authorEmail !== row.author && ' <' + row.authorEmail + '>'}
                       </span>
                       <span className="kp-flex" />
+                      {watchNew && (
+                        <span
+                          className="kp-watch-new"
+                          title={t('关注的讨论有新动态', 'New activity in watched discussion')}
+                        />
+                      )}
                       {starred && <Icon name="star" size={12} filled />}
                       <time dateTime={stamp.iso} title={stamp.full}>
                         {stamp.label}
@@ -893,6 +906,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                     ? t('当前条件没有匹配邮件', 'No matches for these filters')
                     : box.filter === 'unread'
                       ? t('没有未读邮件', 'You are all caught up.')
+                      : box.filter === 'watch'
+                        ? t('还没有关注任何讨论', 'Nothing watched yet.')
                       : box.filter === 'favorite'
                         ? t('还没有收藏，读信时点星标即可收藏。', 'Star a message to save it here.')
                         : box.syncError

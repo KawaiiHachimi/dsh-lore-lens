@@ -74,6 +74,7 @@ test('related mail uses references, linked versions and files; ignores author al
 });
 test('legacy views preserve read terms and the remaining boolean expression', () => {
   assert.equal(migrateMailboxFilter('unread'), 'unread');
+  assert.equal(migrateMailboxFilter('watch'), 'watch');
   assert.equal(migrateMailboxFilter('favorite'), 'favorite');
   assert.equal(migrateQuery('NOT is:read'), 'NOT is:read');
   assert.equal(migrateQuery('"is:unread"'), '"is:unread"');

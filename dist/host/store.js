@@ -203,7 +203,7 @@ export class Store {
     rawDir;
     aiDir;
     settings;
-    flags = { favorite: {}, read: {} };
+    flags = { favorite: {}, read: {}, watch: {} };
     customViews = [];
     ui = {};
     sync = { cursors: {}, pendingNew: [], newPerList: {} };
@@ -298,6 +298,10 @@ export class Store {
             for (const [key, value] of Object.entries(read))
                 if (typeof value === 'number')
                     this.flags.read[key] = value;
+            const watch = isRecord(flags.watch) ? flags.watch : {};
+            for (const [key, value] of Object.entries(watch))
+                if (typeof value === 'number')
+                    this.flags.watch[key] = value;
         }
         const views = this.loadJson(this.viewsPath);
         if (isRecord(views) && Array.isArray(views.custom)) {
@@ -360,7 +364,7 @@ export class Store {
         return this.getSettings();
     }
     getFlags() {
-        return { favorite: { ...this.flags.favorite }, read: { ...this.flags.read } };
+        return { favorite: { ...this.flags.favorite }, read: { ...this.flags.read }, watch: { ...this.flags.watch } };
     }
     saveFlags() {
         atomicWriteJsonSync(this.flagsPath, this.flags);
@@ -381,7 +385,7 @@ export class Store {
         this.setFlags('read', [id], value);
     }
     setFlags(kind, ids, value) {
-        const map = kind === 'favorite' ? this.flags.favorite : this.flags.read;
+        const map = kind === 'favorite' ? this.flags.favorite : kind === 'read' ? this.flags.read : this.flags.watch;
         for (const id of ids) {
             const key = this.flagKey(id);
             if (!key)
@@ -456,7 +460,7 @@ export class Store {
                 next.aiExpanded = patch.aiExpanded;
             if ('searchQuery' in patch)
                 next.searchQuery = str(patch.searchQuery, 2000);
-            if (patch.readFilter === 'all' || patch.readFilter === 'patch' || patch.readFilter === 'favorite' || patch.readFilter === 'unread')
+            if (patch.readFilter === 'all' || patch.readFilter === 'patch' || patch.readFilter === 'favorite' || patch.readFilter === 'unread' || patch.readFilter === 'watch')
                 next.readFilter = patch.readFilter;
             if ('savedViewId' in patch)
                 next.savedViewId = str(patch.savedViewId, 120);

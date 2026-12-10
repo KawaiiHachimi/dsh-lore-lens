@@ -169,7 +169,7 @@ function isEmptyNode(node: QueryNode): boolean {
 
 // Normalize state saved by earlier desktop installations, including mixed boolean queries.
 export function migrateMailboxFilter(value: unknown) {
-  return value === 'favorite' || value === 'patch' || value === 'unread' ? value : 'all';
+  return value === 'favorite' || value === 'patch' || value === 'unread' || value === 'watch' ? value : 'all';
 }
 export function migrateQuery(query: string): string {
   return query;

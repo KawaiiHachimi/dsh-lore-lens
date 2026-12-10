@@ -23,7 +23,15 @@ test('read filters and bulk matching ids track unread state', async () => {
     isCover: false,
   };
   const a = { ...base, id: 'a@example.com', subject: 'A', baseSubject: 'A' };
-  const b = { ...base, id: 'b@example.com', subject: 'B', baseSubject: 'B', date: 2000 };
+  const b = {
+    ...base,
+    id: 'b@example.com',
+    subject: 'B',
+    baseSubject: 'B',
+    date: 2000,
+    inReplyTo: a.id,
+    references: [a.id],
+  };
   store.upsertSummaries([a, b]);
   const engine = new SyncEngine({ store, registry: {} });
   try {
@@ -44,6 +52,12 @@ test('read filters and bulk matching ids track unread state', async () => {
     store.setFlags('read', ids, true);
     assert.equal(store.isRead(b.id), true);
     assert.equal((await engine.listQuery({ mode: 'mail', readFilter: 'unread' })).items.length, 0);
+
+    store.setFlags('watch', [a.id], true);
+    const watched = inboxPage(await engine.listQuery({ mode: 'mail', readFilter: 'watch' }));
+    assert.deepEqual(watched.rows.map((row) => row.id), [b.id, a.id]);
+    store.setFlags('watch', [a.id], false);
+    assert.equal((await engine.listQuery({ mode: 'mail', readFilter: 'watch' })).items.length, 0);
   } finally {
     engine.dispose();
     store.dispose();

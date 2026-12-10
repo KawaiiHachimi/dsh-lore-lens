@@ -37,6 +37,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
   const [flags, setFlags] = useState<MailFlags>(() => ({
     favorite: boot.flags.favorite ?? {},
     read: boot.flags.read ?? {},
+    watch: boot.flags.watch ?? {},
   }));
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [bookmark] = useState(() => readLocal<Bookmark | undefined>('reading', undefined));
@@ -449,6 +450,31 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
       if (mounted.current) setError(formatError(err));
     }
   }, [formatError]);
+  const watch = useCallback((id: string, value: boolean) => {
+    setFlags((prev) => {
+      const watched = { ...(prev.watch ?? {}) };
+      const key = id.toLowerCase();
+      if (value) watched[key] = Date.now();
+      else delete watched[key];
+      return { ...prev, watch: watched };
+    });
+    return rpc<{ flags: MailFlags }>('flags.set', { id, kind: 'watch', value })
+      .then((result) => {
+        if (!mounted.current) return;
+        setFlags(result.flags);
+        const [, , , filter] = JSON.parse(identity.current);
+        if (filter === 'watch') {
+          for (const key of pages.current.keys()) {
+            const [, , , f] = JSON.parse(key);
+            if (f === 'watch') pages.current.delete(key);
+          }
+          setRevision((n) => n + 1);
+        }
+      })
+      .catch((err) => {
+        if (mounted.current) setError(formatError(err));
+      });
+  }, [formatError]);
   const cacheCleared = useCallback((nextStatus: SyncStatus) => {
     pages.current.clear();
     setRows([]);
@@ -522,6 +548,7 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
     favorite,
     markRead,
     markAllRead,
+    watch,
     cacheCleared,
     rows,
     loadedKey,

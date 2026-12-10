@@ -252,7 +252,7 @@ export class Store {
   private aiDir: string;
 
   private settings: Settings;
-  private flags: MailFlags = { favorite: {}, read: {} };
+  private flags: MailFlags = { favorite: {}, read: {}, watch: {} };
   private customViews: SavedView[] = [];
   private ui: UiPrefs = {};
   private sync: SyncState = { cursors: {}, pendingNew: [], newPerList: {} };
@@ -344,6 +344,8 @@ export class Store {
       for (const [key, value] of Object.entries(favorite)) if (typeof value === 'number') this.flags.favorite[key] = value;
       const read = isRecord(flags.read) ? flags.read : {};
       for (const [key, value] of Object.entries(read)) if (typeof value === 'number') this.flags.read[key] = value;
+      const watch = isRecord(flags.watch) ? flags.watch : {};
+      for (const [key, value] of Object.entries(watch)) if (typeof value === 'number') this.flags.watch[key] = value;
     }
     const views = this.loadJson(this.viewsPath);
     if (isRecord(views) && Array.isArray(views.custom)) {
@@ -408,7 +410,7 @@ export class Store {
   }
 
   getFlags(): MailFlags {
-    return { favorite: { ...this.flags.favorite }, read: { ...this.flags.read } };
+    return { favorite: { ...this.flags.favorite }, read: { ...this.flags.read }, watch: { ...this.flags.watch } };
   }
 
   private saveFlags(): void {
@@ -435,8 +437,8 @@ export class Store {
     this.setFlags('read', [id], value);
   }
 
-  setFlags(kind: 'favorite' | 'read', ids: string[], value: boolean): void {
-    const map = kind === 'favorite' ? this.flags.favorite : this.flags.read;
+  setFlags(kind: 'favorite' | 'read' | 'watch', ids: string[], value: boolean): void {
+    const map = kind === 'favorite' ? this.flags.favorite : kind === 'read' ? this.flags.read : this.flags.watch;
     for (const id of ids) {
       const key = this.flagKey(id);
       if (!key) continue;
@@ -498,7 +500,7 @@ export class Store {
       if (typeof patch.aiDocked === 'boolean') next.aiDocked = patch.aiDocked;
       if (typeof patch.aiExpanded === 'boolean') next.aiExpanded = patch.aiExpanded;
       if ('searchQuery' in patch) next.searchQuery = str(patch.searchQuery, 2000);
-      if (patch.readFilter === 'all' || patch.readFilter === 'patch' || patch.readFilter === 'favorite' || patch.readFilter === 'unread') next.readFilter = patch.readFilter;
+      if (patch.readFilter === 'all' || patch.readFilter === 'patch' || patch.readFilter === 'favorite' || patch.readFilter === 'unread' || patch.readFilter === 'watch') next.readFilter = patch.readFilter;
       if ('savedViewId' in patch) next.savedViewId = str(patch.savedViewId, 120);
       if (isRecord(patch.scrollPositions)) {
         const positions: Record<string, number> = {};

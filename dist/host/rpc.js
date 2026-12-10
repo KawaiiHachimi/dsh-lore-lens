@@ -102,8 +102,9 @@ export async function handleRpc(deps, method, rawParams, signal) {
             }
             case 'list.query': {
                 const mode = typeof params.mode === 'string' && (params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch') ? params.mode : undefined;
-                const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite' || params.readFilter === 'unread'
-                    ? params.readFilter
+                const readFilterValue = String(params.readFilter);
+                const readFilter = ['all', 'patch', 'favorite', 'unread', 'watch'].includes(readFilterValue)
+                    ? readFilterValue
                     : undefined;
                 const request = {
                     ...(mode === undefined ? {} : { mode }),
@@ -188,8 +189,8 @@ export async function handleRpc(deps, method, rawParams, signal) {
             case 'flags.set': {
                 const kind = params.kind;
                 const value = params.value !== false;
-                if (kind !== 'favorite' && kind !== 'read')
-                    return fail('lore-lens/INVALID_INPUT', 'kind must be favorite or read');
+                if (kind !== 'favorite' && kind !== 'read' && kind !== 'watch')
+                    return fail('lore-lens/INVALID_INPUT', 'kind must be favorite, read or watch');
                 const ids = [];
                 if (Array.isArray(params.ids)) {
                     for (const item of params.ids) {
@@ -204,13 +205,14 @@ export async function handleRpc(deps, method, rawParams, signal) {
                     ids.push(single);
                 if (ids.length === 0)
                     return fail('lore-lens/INVALID_INPUT', 'id or ids is required');
-                store.setFlags(kind === 'read' ? 'read' : 'favorite', ids, value);
+                store.setFlags(kind === 'read' ? 'read' : kind === 'watch' ? 'watch' : 'favorite', ids, value);
                 return ok({ flags: store.getFlags(), ids });
             }
             case 'read.markAll': {
                 const mode = params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch' ? params.mode : undefined;
-                const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite' || params.readFilter === 'unread'
-                    ? params.readFilter
+                const readFilterValue = String(params.readFilter);
+                const readFilter = ['all', 'patch', 'favorite', 'unread', 'watch'].includes(readFilterValue)
+                    ? readFilterValue
                     : undefined;
                 const ids = await engine.listMatchingIds({
                     ...(mode === undefined ? {} : { mode }),
@@ -235,7 +237,7 @@ export async function handleRpc(deps, method, rawParams, signal) {
                     ...(typeof params.id === 'string' && params.id.trim() !== '' ? { id: params.id.trim() } : {}),
                     name,
                     scope: typeof params.scope === 'string' ? params.scope.slice(0, 120) : undefined,
-                    readFilter: ['all', 'favorite', 'patch', 'unread'].includes(String(params.readFilter)) ? params.readFilter : undefined,
+                    readFilter: ['all', 'favorite', 'patch', 'unread', 'watch'].includes(String(params.readFilter)) ? params.readFilter : undefined,
                     query,
                     ...(mode === undefined ? {} : { mode }),
                 });

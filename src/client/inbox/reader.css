@@ -325,6 +325,14 @@
   background: color-mix(in srgb, var(--kind, var(--accent)) 80%, #171b20);
   vertical-align: middle;
 }
+.kp-watch-new {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--paper);
+}
 .kp-mail-row[data-unread='true'] .kp-subject strong {
   font-weight: 650;
 }
