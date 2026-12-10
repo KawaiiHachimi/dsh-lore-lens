@@ -37,7 +37,7 @@ npm test
 
 ## 许可与致谢
 
-MIT License
+[MIT License](./LICENSE)
 
 界面图标来自 [Solar](https://icon-sets.iconify.design/solar/)（CC BY 4.0）。
 
