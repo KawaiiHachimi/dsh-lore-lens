@@ -1605,6 +1605,55 @@
   color: var(--ink);
   font-size: 11px;
 }
+.kp-dev-tools {
+  display: grid;
+  gap: 12px;
+}
+.kp-dev-head,
+.kp-dev-command-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.kp-dev-head small,
+.kp-dev-command-head small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-dev-command {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--tint);
+}
+.kp-dev-command-head > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.kp-dev-command-head strong {
+  font: 600 12px/1.4 var(--mono);
+}
+.kp-dev-command-head .kp-btn {
+  flex: none;
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+.kp-dev-code {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 11px/1.5 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .kp-settings-group {
   display: grid;
   gap: 12px;

@@ -1,0 +1,119 @@
+import type { MailSummary, RevisionsView } from '../../shared/types.js';
+import type { Translate } from '../i18n.js';
+import {
+  b4CommandText,
+  b4DiffCommandText,
+  isSafeMessageId,
+  type B4Command,
+} from '../../shared/b4.js';
+import { copyText } from '../api.js';
+import { Dialog, Icon } from './ui.js';
+
+interface Props {
+  id: string;
+  parts: MailSummary[];
+  revisions: RevisionsView['items'];
+  patchVersion?: number;
+  t: Translate;
+  notify: (text: string) => void;
+  close: () => void;
+}
+
+export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, close }: Props) {
+  const cover = parts.find((part) => part.isCover);
+  const seriesTarget = parts.length > 1 ? (cover?.id ?? parts[0]?.id ?? id) : id;
+  const commands: { key: string; label: string; description: string; text: string; target: string }[] = [
+    {
+      key: 'mbox',
+      label: 'b4 mbox',
+      description: t('下载完整讨论串 mbox', 'Download the full thread as mbox'),
+      text: isSafeMessageId(id) ? b4CommandText('mbox', id) : '',
+      target: id,
+    },
+    {
+      key: 'am',
+      label: 'b4 am',
+      description: t('准备可 git am 的补丁 mbox', 'Prepare a patch mbox for git am'),
+      text: isSafeMessageId(seriesTarget) ? b4CommandText('am', seriesTarget) : '',
+      target: seriesTarget,
+    },
+    {
+      key: 'shazam',
+      label: 'b4 shazam',
+      description: t('获取补丁系列并应用到当前 Git 树', 'Fetch and apply the series to the current Git tree'),
+      text: isSafeMessageId(seriesTarget) ? b4CommandText('shazam', seriesTarget) : '',
+      target: seriesTarget,
+    },
+  ] as Array<{ key: B4Command; label: string; description: string; text: string; target: string }>;
+  const versions = revisions
+    .filter((item) => isSafeMessageId(item.id))
+    .sort((a, b) => (a.version ?? 1) - (b.version ?? 1) || a.date - b.date);
+  if (versions.length >= 2) {
+    const older = versions[versions.length - 2];
+    const newer = versions[versions.length - 1];
+    commands.push({
+      key: 'diff',
+      label: 'b4 diff',
+      description: t(
+        `比较 v${older.version ?? '?'} 与 v${newer.version ?? '?'}`,
+        `Compare v${older.version ?? '?'} with v${newer.version ?? '?'}`,
+      ),
+      text: b4DiffCommandText(older.id, newer.id),
+      target: newer.id,
+    });
+  }
+  async function copy(text: string) {
+    const ok = await copyText(text);
+    notify(ok ? t('已复制命令', 'Command copied') : t('复制失败', 'Copy failed'));
+  }
+  return (
+    <Dialog
+      title={t('开发工具', 'Developer tools')}
+      closeLabel={t('关闭', 'Close')}
+      close={close}
+    >
+      <section className="kp-dev-tools">
+        <div className="kp-dev-head">
+          <strong>{t('b4 命令', 'b4 commands')}</strong>
+          <small>
+            {parts.length > 1
+              ? t('使用系列 cover letter 作为目标', 'Using the series cover letter')
+              : patchVersion
+                ? `v${patchVersion}`
+                : ''}
+          </small>
+        </div>
+        {commands.map((item) => (
+          <div className="kp-dev-command" key={item.key}>
+            <div className="kp-dev-command-head">
+              <div>
+                <strong>{item.label}</strong>
+                <small>{item.description}</small>
+              </div>
+              <button
+                type="button"
+                className="kp-btn"
+                disabled={item.text === ''}
+                onClick={() => void copy(item.text)}
+              >
+                <Icon name="copy" size={13} />
+                {t('复制', 'Copy')}
+              </button>
+            </div>
+            {item.text ? (
+              <pre className="kp-dev-code">{item.text}</pre>
+            ) : (
+              <p className="kp-muted">{t('当前邮件缺少有效的 Message-ID', 'No valid Message-ID')}</p>
+            )}
+          </div>
+        ))}
+        <p className="kp-muted">
+          {t(
+            '命令需要在本机已安装 b4 后运行，复制后可在终端中执行。',
+            'These commands require b4 on your machine. Copy and run them in a terminal.',
+          )}
+        </p>
+      </section>
+    </Dialog>
+  );
+}

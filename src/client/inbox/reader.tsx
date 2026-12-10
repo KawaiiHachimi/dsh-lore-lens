@@ -16,6 +16,7 @@ import { Discussion } from './discussion.js';
 import { AnalysisView, type ReadingTask } from './analysis-view.js';
 import { Changes } from './changes.js';
 import { Icon, Tool, MailKind, Reveal, message } from './ui.js';
+import { DeveloperTools } from './developer-tools.js';
 import type { Mailbox } from './mailbox.js';
 
 type Tab = 'letter' | 'raw' | 'thread' | 'files' | 'versions';
@@ -294,6 +295,7 @@ export function Reader({
   );
   const [review, setReview] = useState<ReviewTarget>();
   const [reviewPath, setReviewPath] = useState('');
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
   function inspectReview(target: ReviewTarget) {
     setReviewPath(target.location.path);
     setReview(target);
@@ -465,6 +467,11 @@ export function Reader({
                 const ok = await copyText('https://lore.kernel.org/all/' + encodeURIComponent(id) + '/');
                 notify(ok ? t('已复制链接', 'Link copied') : t('复制失败', 'Copy failed'));
               }}
+            />
+            <Tool
+              icon="raw"
+              label={t('开发工具', 'Developer tools')}
+              onClick={() => setDevToolsOpen(true)}
             />
             <a
               className="kp-tool"
@@ -678,6 +685,17 @@ export function Reader({
             close={closeAi}
           />
         </aside>
+      )}
+      {devToolsOpen && (
+        <DeveloperTools
+          id={id}
+          parts={parts}
+          revisions={revisions}
+          patchVersion={summary?.patchVersion}
+          t={t}
+          notify={notify}
+          close={() => setDevToolsOpen(false)}
+        />
       )}
     </>
   );
