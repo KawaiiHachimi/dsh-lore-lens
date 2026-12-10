@@ -1609,6 +1609,21 @@
   display: grid;
   gap: 12px;
 }
+.kp-dev-export {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+}
+.kp-dev-export-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+.kp-dev-export-actions .kp-btn {
+  min-height: 26px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
 .kp-dev-head,
 .kp-dev-command-head {
   display: flex;

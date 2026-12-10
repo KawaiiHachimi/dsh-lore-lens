@@ -6,7 +6,9 @@ import {
   isSafeMessageId,
   type B4Command,
 } from '../../shared/b4.js';
-import { copyText } from '../api.js';
+import { copyText, downloadText, rpc } from '../api.js';
+import { exportName } from './reading-state.js';
+import { useState } from 'react';
 import { Dialog, Icon } from './ui.js';
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, close }: Props) {
+  const [exporting, setExporting] = useState<'thread' | 'series'>();
   const cover = parts.find((part) => part.isCover);
   const seriesTarget = parts.length > 1 ? (cover?.id ?? parts[0]?.id ?? id) : id;
   const commands: { key: string; label: string; description: string; text: string; target: string }[] = [
@@ -66,6 +69,32 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
     const ok = await copyText(text);
     notify(ok ? t('已复制命令', 'Command copied') : t('复制失败', 'Copy failed'));
   }
+  async function exportMbox(scope: 'thread' | 'series') {
+    setExporting(scope);
+    try {
+      const result = await rpc<{ content: string; count: number; missing: number }>('export.mbox', {
+        id,
+        scope,
+      });
+      downloadText(
+        exportName({ id, baseSubject: parts[0]?.baseSubject ?? id, patchVersion: undefined, patchIndex: undefined }, 'mbox'),
+        result.content,
+        'application/mbox',
+      );
+      notify(
+        result.missing > 0
+          ? t(
+              `已导出 ${result.count} 封，${result.missing} 封缺少原始邮件`,
+              `Exported ${result.count}, ${result.missing} missing source`,
+            )
+          : t(`已导出 ${result.count} 封邮件`, `Exported ${result.count} messages`),
+      );
+    } catch (e) {
+      notify(t('导出失败：', 'Export failed: ') + (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setExporting(undefined);
+    }
+  }
   return (
     <Dialog
       title={t('开发工具', 'Developer tools')}
@@ -73,6 +102,36 @@ export function DeveloperTools({ id, parts, revisions, patchVersion, t, notify, 
       close={close}
     >
       <section className="kp-dev-tools">
+        <div className="kp-dev-export">
+          <div className="kp-dev-command-head">
+            <div>
+              <strong>{t('导出 mbox', 'Export mbox')}</strong>
+              <small>
+                {t('离线保存讨论串和补丁系列，可直接用于 git am 或邮件客户端', 'Save threads and series for git am or mail clients')}
+              </small>
+            </div>
+            <div className="kp-dev-export-actions">
+              <button
+                type="button"
+                className="kp-btn"
+                disabled={!!exporting}
+                onClick={() => void exportMbox('thread')}
+              >
+                {exporting === 'thread' ? t('导出中…', 'Exporting…') : t('讨论串', 'Thread')}
+              </button>
+              {parts.length > 1 && (
+                <button
+                  type="button"
+                  className="kp-btn"
+                  disabled={!!exporting}
+                  onClick={() => void exportMbox('series')}
+                >
+                  {exporting === 'series' ? t('导出中…', 'Exporting…') : t('补丁系列', 'Series')}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="kp-dev-head">
           <strong>{t('b4 命令', 'b4 commands')}</strong>
           <small>

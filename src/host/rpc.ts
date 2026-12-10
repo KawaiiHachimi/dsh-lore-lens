@@ -8,6 +8,7 @@ import { isAbortLike, ProviderError } from './providers/types.js';
 import { listAvailableModels } from './ai/service.js';
 import { normalizeMsgIdKey } from './mail/encoding.js';
 import { openInFileManager } from './open-path.js';
+import { buildMbox } from '../shared/mbox.js';
 
 export interface RpcDeps {
   ctx: any;
@@ -353,6 +354,58 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
             error instanceof Error ? error.message : String(error),
           );
         }
+      }
+      case 'export.mbox': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const scope = params.scope;
+        if (scope !== 'thread' && scope !== 'series') {
+          return fail('lore-lens/INVALID_INPUT', 'scope must be thread or series');
+        }
+        let ids: string[];
+        if (scope === 'thread') {
+          const result = await engine.ensureThread(id, { fetchRemote: true, signal });
+          const flat = result.thread?.flat.map((node) => node.summary) ?? [];
+          ids = flat.length > 0 ? flat.map((summary) => summary.id) : [id];
+        } else {
+          const parts = store.seriesPartsFor(id);
+          ids = parts.length > 0 ? parts.map((part) => part.id) : [id];
+        }
+        ids = [...new Set(ids.map((value) => value.trim()).filter(Boolean))];
+        const cap = 200;
+        if (ids.length > cap) ids = ids.slice(0, cap);
+        const entries: { raw: string; date?: number; from?: string }[] = [];
+        let missing = 0;
+        let bytes = 0;
+        const maxBytes = 18 * 1024 * 1024;
+        for (const mailId of ids) {
+          signal?.throwIfAborted();
+          const ensured = await engine.ensureMail(mailId, { fetch: true, signal });
+          const raw = await store.getRawMail(mailId);
+          if (raw === undefined) {
+            missing += 1;
+            continue;
+          }
+          const text = raw.toString('utf8');
+          bytes += Buffer.byteLength(text);
+          if (bytes > maxBytes) {
+            return fail('lore-lens/too-large', 'Exported mbox exceeds the size limit');
+          }
+          entries.push({
+            raw: text,
+            from: ensured.summary.fromEmail,
+            date: ensured.summary.date,
+          });
+        }
+        if (entries.length === 0) {
+          return fail('lore-lens/not-found', 'No cached source mail available to export');
+        }
+        return ok({
+          content: buildMbox(entries),
+          count: entries.length,
+          missing,
+          scope,
+        });
       }
       case 'mail.series': {
         const id = str(params.id, 500);
