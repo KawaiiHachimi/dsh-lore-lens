@@ -1,4 +1,4 @@
-const TRAILER_RE = /^([A-Z][A-Za-z-]{1,32}):\s+(.+)$/;
+const TRAILER_RE = /^([A-Za-z][A-Za-z0-9-]{1,40}):\s+(.+)$/;
 const TRAILER_NAMES = new Set([
     'signed-off-by',
     'reviewed-by',
@@ -14,6 +14,8 @@ const TRAILER_NAMES = new Set([
     'closes',
     'based-on',
     'change-id',
+    'base-commit',
+    'prerequisite-patch-id',
     'noticed-by',
     'requested-by',
     'debugged-by',
@@ -36,6 +38,8 @@ const TRAILER_LABELS = {
     'investigated-by': 'Investigated-by',
     'based-on': 'Based-on',
     'change-id': 'Change-Id',
+    'base-commit': 'Base-commit',
+    'prerequisite-patch-id': 'Prerequisite-patch-id',
     cc: 'Cc',
     link: 'Link',
     fixes: 'Fixes',

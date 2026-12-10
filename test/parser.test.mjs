@@ -164,6 +164,12 @@ test('patch parser handles add, delete, rename, multiple hunks and binary', () =
   assert.equal(info.commitMessage, 'drm: improve stuff\n\nExplain the change.\n\nSigned-off-by: Dev <dev@example.com>\nReviewed-by: Rev <rev@example.com>');
   assert.deepEqual(info.trailers['Signed-off-by'], ['Dev <dev@example.com>']);
   assert.deepEqual(info.trailers['Reviewed-by'], ['Rev <rev@example.com>']);
+  const withBase = parsePatch(
+    'Subject: [PATCH] demo\n\nBody text\n\nSigned-off-by: Dev <dev@example.com>\n---\n base.c | 1 +\n\nbase-commit: 0123456789abcdef0123456789abcdef01234567\nprerequisite-patch-id: fedcba9876543210fedcba9876543210fedcba98\nchange-id: 20261209-demo-abc123\n\ndiff --git a/base.c b/base.c\n--- a/base.c\n+++ b/base.c\n@@ -1 +1 @@\n-a\n+b\n',
+  );
+  assert.deepEqual(withBase.trailers['Base-commit'], ['0123456789abcdef0123456789abcdef01234567']);
+  assert.deepEqual(withBase.trailers['Prerequisite-patch-id'], ['fedcba9876543210fedcba9876543210fedcba98']);
+  assert.deepEqual(withBase.trailers['Change-Id'], ['20261209-demo-abc123']);
   assert.ok(info.patchIds.length >= 4);
 });
 

@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ParsedMail, MailSummary, SeriesReviewResult } from '../../shared/types.js';
 import type { Translate } from '../i18n.js';
-import { rpc } from '../api.js';
+import { copyText, rpc } from '../api.js';
 import { sanitizeMailHtml } from '../sanitize.js';
 import type { ReviewMatch } from './review-links.js';
 import { letterBlocks } from './letter-blocks.js';
@@ -277,6 +277,7 @@ export function LetterAttachments({
           )}
         </details>
       )}
+      <PatchMeta mail={mail} t={t} />
       {files.length > 0 && (
         <details open className="kp-attachment">
           <DisclosureTitle>
@@ -307,5 +308,71 @@ export function LetterAttachments({
         </details>
       )}
     </>
+  );
+}
+
+function PatchMeta({ mail, t }: { mail: ParsedMail; t: Translate }) {
+  const [copied, setCopied] = useState('');
+  const trailers = mail.patch?.trailers ?? {};
+  const baseCommit = trailers['Base-commit'] ?? trailers['base-commit'] ?? [];
+  const prereqs = trailers['Prerequisite-patch-id'] ?? trailers['prerequisite-patch-id'] ?? [];
+  const changeIds = trailers['Change-Id'] ?? trailers['change-id'] ?? [];
+  const fixes = trailers['Fixes'] ?? [];
+  const links = trailers['Link'] ?? [];
+  if (baseCommit.length + prereqs.length + changeIds.length + fixes.length + links.length === 0) {
+    return null;
+  }
+  async function copy(label: string, value: string) {
+    const ok = await copyText(value);
+    if (!ok) return;
+    setCopied(label);
+    window.setTimeout(() => setCopied((current) => (current === label ? '' : current)), 1500);
+  }
+  const row = (label: string, value: string, display?: string, mono = true) => (
+    <div className="kp-meta-row" key={label + value}>
+      <dt>{label}</dt>
+      <dd className={mono ? 'kp-meta-mono' : undefined}>{display ?? value}</dd>
+      {mono && (
+        <button
+          type="button"
+          className="kp-btn kp-copy-inline"
+          onClick={() => void copy(label + value, value)}
+        >
+          {copied === label + value ? t('已复制', 'Copied') : t('复制', 'Copy')}
+        </button>
+      )}
+    </div>
+  );
+  return (
+    <details open className="kp-attachment kp-patch-meta">
+      <DisclosureTitle>
+        <Icon name="patch" />
+        {t('提交基线与依赖', 'Base and dependencies')}
+      </DisclosureTitle>
+      <dl className="kp-meta-list">
+        {baseCommit.map((value) => row(t('基线提交', 'Base commit'), value, value.slice(0, 16)))}
+        {prereqs.map((value, index) =>
+          row(
+            t('依赖补丁 ', 'Prerequisite ') + (index + 1),
+            value,
+            value.length > 20 ? value.slice(0, 20) + '…' : value,
+          ),
+        )}
+        {changeIds.map((value) => row(t('变更标识', 'Change-Id'), value))}
+        {fixes.map((value, index) =>
+          row(t('修复提交', 'Fixes') + (fixes.length > 1 ? ' ' + (index + 1) : ''), value, value.slice(0, 24)),
+        )}
+        {links.map((value, index) => (
+          <div className="kp-meta-row" key={'link' + index}>
+            <dt>{t('链接', 'Link')}</dt>
+            <dd>
+              <a href={value} target="_blank" rel="noopener noreferrer">
+                {value}
+              </a>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

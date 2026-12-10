@@ -1669,6 +1669,34 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.kp-patch-meta .kp-meta-list {
+  display: grid;
+  gap: 5px;
+  margin: 6px 0 2px;
+}
+.kp-meta-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.kp-meta-row dt {
+  color: var(--muted);
+}
+.kp-meta-row dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kp-meta-mono {
+  font-family: var(--mono);
+}
+.kp-copy-inline {
+  min-height: 22px !important;
+  padding: 1px 6px !important;
+  font-size: 10px !important;
+}
 .kp-settings-group {
   display: grid;
   gap: 12px;
