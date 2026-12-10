@@ -103,6 +103,12 @@ export function Versions({
         : undefined,
     [pair, file],
   );
+  const changedFiles = useMemo(
+    () => pair
+      ? [...new Set([...pair[0].keys(), ...pair[1].keys()])].filter((name) => pair[0].get(name) !== pair[1].get(name))
+      : [],
+    [pair],
+  );
   const notes = letterBlocks(mail).filter((b) => b.kind === 'changelog');
   return (
     <section className="kp-document">
@@ -163,16 +169,27 @@ export function Versions({
       {pair &&
         (file ? (
           <>
-            <label>
-              {t('有变化的文件', 'Changed file')}{' '}
-              <select value={file} onChange={(e) => setFile(e.target.value)}>
-                {[...new Set([...pair[0].keys(), ...pair[1].keys()])]
-                  .filter((f) => pair[0].get(f) !== pair[1].get(f))
-                  .map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
-              </select>
-            </label>
+            <div className="kp-rev-files">
+              <span>{t('变更文件', 'Changed files')} · {changedFiles.length}</span>
+              {changedFiles.map((name) => {
+                const note = !pair[0].has(name)
+                  ? t('仅对比版本', 'Only compared')
+                  : !pair[1].has(name)
+                    ? t('仅当前版本', 'Only current')
+                    : '';
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={file === name}
+                    title={note ? name + ' · ' + note : name}
+                    onClick={() => setFile(name)}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
             {chunks ? (
               <pre className="kp-rev-code">
                 {chunks.map((c, i) => (

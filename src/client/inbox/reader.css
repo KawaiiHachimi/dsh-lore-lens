@@ -655,6 +655,32 @@
   color: var(--muted);
   font-size: 11px;
 }
+.kp-rev-files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-rev-files button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tint);
+  color: var(--muted);
+  font-size: 11px;
+}
+.kp-rev-files button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--soft);
+}
 .kp-section-head {
   justify-content: space-between;
   margin: 0 0 15px;
