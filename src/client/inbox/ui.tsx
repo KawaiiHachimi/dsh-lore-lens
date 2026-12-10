@@ -136,10 +136,12 @@ export function Tool({
 }
 export function Dialog({
   title,
+  closeLabel = 'Close',
   close,
   children,
 }: {
   title: string;
+  closeLabel?: string;
   close: () => void;
   children: ReactNode;
 }) {
@@ -162,7 +164,7 @@ export function Dialog({
       <div>
         <header>
           <h2>{title}</h2>
-          <Tool label="关闭 / Close" icon="close" onClick={close} />
+          <Tool label={closeLabel} icon="close" onClick={close} />
         </header>
         {children}
       </div>

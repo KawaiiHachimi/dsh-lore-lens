@@ -224,8 +224,22 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   }, [root, trail, opened]);
   useEffect(() => {
     if (!opened || !activeId) return;
-    void box.markRead(activeId);
-    if (box.flags.watch?.[activeId.toLowerCase()] !== undefined) void box.watch(activeId, true);
+    const lower = activeId.toLowerCase();
+    const relatedRow =
+      box.rows.find(
+        (row) =>
+          row.id.toLowerCase() === lower ||
+          row.memberIds?.some((member) => member.toLowerCase() === lower),
+      ) ??
+      (box.selected &&
+      (box.selected.id.toLowerCase() === lower ||
+        box.selected.memberIds?.some((member) => member.toLowerCase() === lower))
+        ? box.selected
+        : undefined);
+    const related = relatedRow?.memberIds ?? [activeId];
+    void box.markRead(related);
+    const watched = related.filter((id) => box.flags.watch?.[id.toLowerCase()] !== undefined);
+    if (watched.length > 0) void box.watch(watched, true);
   }, [opened, activeId, box.markRead, box.watch]);
   const fields = splitFilter(box.draft);
   const notify = useCallback((text: string) => {
@@ -344,6 +358,12 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const hasUnread = listing.rows.some((row) =>
     (row.memberIds ?? [row.id]).some((id) => !box.flags.read?.[id.toLowerCase()]),
   );
+  const hasSyncFailure = box.failedLists.length > 0 || box.syncError !== '';
+  const moreLabel = box.syncing
+    ? t('正在同步 · 更多操作', 'Syncing · More actions')
+    : hasSyncFailure
+      ? t('同步失败 · 更多操作', 'Sync failed · More actions')
+      : t('更多操作', 'More actions');
   let day = '';
   return (
     <section
@@ -532,11 +552,17 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
         >
           <summary
             className="kp-tool kp-more-toggle"
-            aria-label={box.syncing ? t('正在同步 · 更多操作', 'Syncing · More actions') : t('更多操作', 'More actions')}
-            title={box.syncing ? t('正在同步 · 更多操作', 'Syncing · More actions') : t('更多操作', 'More actions')}
+            aria-label={moreLabel}
+            title={moreLabel}
           >
             <Icon name="more" />
-            {box.syncing && <span className="kp-sync-badge" aria-hidden="true" />}
+            {(box.syncing || hasSyncFailure) && (
+              <span
+                className="kp-sync-badge"
+                data-tone={box.syncing ? 'sync' : 'error'}
+                aria-hidden="true"
+              />
+            )}
           </summary>
           <div className="kp-more-menu">
             <button
@@ -851,10 +877,16 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                       </span>
                       <span className="kp-flex" />
                       {watchNew && (
-                        <span
-                          className="kp-watch-new"
-                          title={t('关注的讨论有新动态', 'New activity in watched discussion')}
-                        />
+                        <>
+                          <span
+                            className="kp-watch-new"
+                            title={t('关注的讨论有新动态', 'New activity in watched discussion')}
+                            aria-hidden="true"
+                          />
+                          <span className="kp-sr-only">
+                            {t('关注的讨论有新动态', 'New activity in watched discussion')}
+                          </span>
+                        </>
                       )}
                       {starred && <Icon name="star" size={12} filled />}
                       <time dateTime={stamp.iso} title={stamp.full}>
@@ -1005,7 +1037,11 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
       )}
       {dialog === 'filter' && <Filters boot={boot} box={box} t={t} close={() => setDialog(undefined)} />}
       {dialog === 'shortcuts' && (
-        <Dialog title={t('键盘快捷键', 'Keyboard shortcuts')} close={() => setDialog(undefined)}>
+        <Dialog
+          title={t('键盘快捷键', 'Keyboard shortcuts')}
+          closeLabel={t('关闭', 'Close')}
+          close={() => setDialog(undefined)}
+        >
           <dl className="kp-shortcuts">
             {shortcuts.map((entry) => (
               <div key={entry.keys.join('+') + entry.label}>

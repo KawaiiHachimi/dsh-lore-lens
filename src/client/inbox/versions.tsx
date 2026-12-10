@@ -1,10 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { diffLines, type Change } from 'diff';
+import { diffLines } from 'diff';
 import type { MailSummary, ParsedMail, RevisionsView } from '../../shared/types.js';
+import {
+  buildVersionRows,
+  countVersionChanges,
+  isUnchangedRow,
+  type VersionLine,
+  type VersionRow,
+} from '../../shared/version-diff.js';
 import { getMail, rpc } from '../api.js';
 import type { Translate } from '../i18n.js';
 import { Icon, message } from './ui.js';
 import { letterBlocks } from './letter-blocks.js';
+import { readLocal, writeLocal } from './reading-state.js';
 
 async function loadRevision(id: string, signal: AbortSignal, t: Translate) {
   let root = await getMail({ id, fetch: true }, signal);
@@ -48,23 +56,51 @@ async function loadRevision(id: string, signal: AbortSignal, t: Translate) {
   return files;
 }
 
-function adjacentDiffChunks(chunks: Change[]): Change[] {
-  const merged: Change[] = [];
-  for (const chunk of chunks) {
-    const prev = merged[merged.length - 1];
-    if (prev && (prev.added || prev.removed) && (chunk.added || chunk.removed)) {
-      if (prev.added && chunk.added) {
-        prev.value += chunk.value;
-        continue;
-      }
-      if (prev.removed && chunk.removed) {
-        prev.value += chunk.value;
-        continue;
-      }
-    }
-    merged.push({ ...chunk });
-  }
-  return merged;
+type DiffLayout = 'unified' | 'split';
+
+function RevisionLine({
+  line,
+  sign,
+  side,
+}: {
+  line?: VersionLine;
+  sign: string;
+  side: 'new' | 'old' | 'both';
+}) {
+  return (
+    <div className="kp-rev-line" data-side={line ? side : 'empty'}>
+      <span className="kp-rev-no">{line?.no ?? ''}</span>
+      <span className="kp-rev-sign" aria-hidden="true">{line ? sign : ''}</span>
+      <code>{line?.text ?? ''}</code>
+    </div>
+  );
+}
+
+function SplitRevisionRow({ row }: { row: VersionRow }) {
+  const same = isUnchangedRow(row);
+  const leftSide: 'old' | 'both' = row.left && row.right && !same ? 'old' : 'both';
+  const rightSide: 'new' | 'both' = row.left && row.right && !same ? 'new' : 'both';
+  return (
+    <div className="kp-rev-row">
+      <div className="kp-rev-cell" data-side={row.left ? leftSide : 'empty'}>
+        {row.left && <span className="kp-rev-no">{row.left.no}</span>}
+        <code>{row.left?.text ?? ''}</code>
+      </div>
+      <div className="kp-rev-cell" data-side={row.right ? rightSide : 'empty'}>
+        {row.right && <span className="kp-rev-no">{row.right.no}</span>}
+        <code>{row.right?.text ?? ''}</code>
+      </div>
+    </div>
+  );
+}
+
+function UnifiedRevisionRows({ row }: { row: VersionRow }) {
+  const same = isUnchangedRow(row);
+  if (same) return <RevisionLine line={row.left} sign=" " side="both" />;
+  const lines = [];
+  if (row.left) lines.push(<RevisionLine key="old" line={row.left} sign="-" side="old" />);
+  if (row.right) lines.push(<RevisionLine key="new" line={row.right} sign="+" side="new" />);
+  return <>{lines}</>;
 }
 
 export function Versions({
@@ -91,6 +127,9 @@ export function Versions({
     [error, setError] = useState(''),
     [file, setFile] = useState('');
   const [view, setView] = useState<'changes' | 'full'>('changes');
+  const [layout, setLayout] = useState<DiffLayout>(() =>
+    readLocal<DiffLayout>('rev-layout', 'unified') === 'split' ? 'split' : 'unified',
+  );
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
   useEffect(() => {
@@ -124,18 +163,25 @@ export function Versions({
         : undefined,
     [pair, file],
   );
-  const displayedChunks = useMemo(
-    () => (chunks ? (view === 'changes' ? adjacentDiffChunks(chunks) : chunks) : undefined),
-    [chunks, view],
-  );
+  const rows = useMemo(() => (chunks ? buildVersionRows(chunks) : undefined), [chunks]);
+  const stats = useMemo(() => countVersionChanges(rows ?? []), [rows]);
+  const groups = useMemo(() => {
+    if (!rows) return [];
+    const grouped: { same: boolean; rows: VersionRow[] }[] = [];
+    for (const row of rows) {
+      const same = isUnchangedRow(row);
+      const last = grouped.at(-1);
+      if (last && last.same === same) last.rows.push(row);
+      else grouped.push({ same, rows: [row] });
+    }
+    return grouped;
+  }, [rows]);
   const changedFiles = useMemo(
     () => pair
       ? [...new Set([...pair[0].keys(), ...pair[1].keys()])].filter((name) => pair[0].get(name) !== pair[1].get(name))
       : [],
     [pair],
   );
-  const added = displayedChunks?.reduce((sum, chunk) => sum + (chunk.added ? chunk.value.split('\n').filter(Boolean).length : 0), 0) ?? 0;
-  const removed = displayedChunks?.reduce((sum, chunk) => sum + (chunk.removed ? chunk.value.split('\n').filter(Boolean).length : 0), 0) ?? 0;
   const notes = letterBlocks(mail).filter((b) => b.kind === 'changelog');
   const fileNote = (name: string) => {
     if (!pair) return '';
@@ -205,9 +251,35 @@ export function Versions({
               <span>
                 <b>{changedFiles.length}</b> {t('个文件有变化', 'changed files')}
               </span>
-              <span className="kp-plus">+{added}</span>
-              <span className="kp-minus">-{removed}</span>
+              <span className="kp-plus">+{stats.added}</span>
+              <span className="kp-minus">-{stats.removed}</span>
               <span className="kp-flex" />
+              <span className="kp-rev-segmented" role="group" aria-label={t('差异布局', 'Diff layout')}>
+                <button
+                  type="button"
+                  aria-pressed={layout === 'unified'}
+                  title={t('单列差异', 'Unified diff')}
+                  aria-label={t('单列差异', 'Unified diff')}
+                  onClick={() => {
+                    setLayout('unified');
+                    writeLocal('rev-layout', 'unified');
+                  }}
+                >
+                  <Icon name="unified" size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={layout === 'split'}
+                  title={t('双列差异', 'Side-by-side diff')}
+                  aria-label={t('双列差异', 'Side-by-side diff')}
+                  onClick={() => {
+                    setLayout('split');
+                    writeLocal('rev-layout', 'split');
+                  }}
+                >
+                  <Icon name="split" size={14} />
+                </button>
+              </span>
               <span className="kp-rev-segmented" role="group" aria-label={t('差异视图', 'Diff view')}>
                 <button
                   type="button"
@@ -256,38 +328,46 @@ export function Versions({
                 );
               })}
             </div>
-            {displayedChunks ? (
-              <pre className="kp-rev-code" data-view={view}>
-                {displayedChunks.map((chunk, index) => {
-                  if (view === 'full') {
+            {rows ? (
+              <div className="kp-rev-table-scroll">
+                <div className="kp-rev-table" data-layout={layout}>
+                  {layout === 'split' && (
+                    <div className="kp-rev-head">
+                      <span>{t('修改前', 'Before')}</span>
+                      <span>{t('修改后', 'After')}</span>
+                    </div>
+                  )}
+                  {groups.map((group, groupIndex) => {
+                    const collapse = view === 'changes' && group.same && group.rows.length > 5;
+                    if (collapse) {
+                      return (
+                        <details className="kp-rev-skip" key={groupIndex}>
+                          <summary>
+                            {t(
+                              `展开 ${group.rows.length} 行未变化内容`,
+                              `Show ${group.rows.length} unchanged lines`,
+                            )}
+                          </summary>
+                          {group.rows.map((row, rowIndex) => (
+                            <div key={rowIndex}>
+                              {layout === 'split' ? <SplitRevisionRow row={row} /> : <UnifiedRevisionRows row={row} />}
+                            </div>
+                          ))}
+                        </details>
+                      );
+                    }
                     return (
-                      <span key={index} data-side={chunk.added ? 'new' : chunk.removed ? 'old' : 'both'}>
-                        {chunk.value}
-                      </span>
+                      <div key={groupIndex}>
+                        {group.rows.map((row, rowIndex) => (
+                          <div key={rowIndex}>
+                            {layout === 'split' ? <SplitRevisionRow row={row} /> : <UnifiedRevisionRows row={row} />}
+                          </div>
+                        ))}
+                      </div>
                     );
-                  }
-                  if (!chunk.added && !chunk.removed) {
-                    const lines = chunk.value.split('\n');
-                    return (
-                      <span key={index} className="kp-rev-unchanged" data-side="both">
-                        {lines.length <= 5 ? (
-                          chunk.value
-                        ) : (
-                          <details>
-                            <summary>{t(`展开 ${lines.length - 1} 行未变化内容`, `Show ${lines.length - 1} unchanged lines`)}</summary>
-                            {chunk.value}
-                          </details>
-                        )}
-                      </span>
-                    );
-                  }
-                  return (
-                    <span key={index} data-side={chunk.added ? 'new' : 'old'}>
-                      {chunk.value}
-                    </span>
-                  );
-                })}
-              </pre>
+                  })}
+                </div>
+              </div>
             ) : (
               <p>
                 {t('文件差异太大，可分别导出两版补丁比较。', 'Large diff. Export each patch to compare.')}

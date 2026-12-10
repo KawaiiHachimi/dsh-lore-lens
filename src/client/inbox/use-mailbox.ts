@@ -450,15 +450,20 @@ export function useMailbox(boot: BootstrapData, formatError: (error: unknown) =>
       if (mounted.current) setError(formatError(err));
     }
   }, [formatError]);
-  const watch = useCallback((id: string, value: boolean) => {
+  const watch = useCallback((ids: string | string[], value: boolean) => {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => id.trim() !== '');
+    if (list.length === 0) return Promise.resolve();
     setFlags((prev) => {
       const watched = { ...(prev.watch ?? {}) };
-      const key = id.toLowerCase();
-      if (value) watched[key] = Date.now();
-      else delete watched[key];
+      const now = Date.now();
+      for (const id of list) {
+        const key = id.toLowerCase();
+        if (value) watched[key] = now;
+        else delete watched[key];
+      }
       return { ...prev, watch: watched };
     });
-    return rpc<{ flags: MailFlags }>('flags.set', { id, kind: 'watch', value })
+    return rpc<{ flags: MailFlags }>('flags.set', { ids: list, kind: 'watch', value })
       .then((result) => {
         if (!mounted.current) return;
         setFlags(result.flags);

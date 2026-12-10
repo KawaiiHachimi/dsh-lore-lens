@@ -129,7 +129,11 @@ export function Preferences({
     }
   }
   return (
-    <Dialog title={t('订阅与设置', 'Subscriptions and settings')} close={close}>
+    <Dialog
+      title={t('订阅与设置', 'Subscriptions and settings')}
+      closeLabel={t('关闭', 'Close')}
+      close={close}
+    >
       <nav className="kp-dialog-tabs">
         {(
           [
@@ -500,7 +504,7 @@ export function Filters({ box, t, close }: Props) {
     }
   }
   return (
-    <Dialog title={t('筛选与视图', 'Filters and views')} close={close}>
+    <Dialog title={t('筛选与视图', 'Filters and views')} closeLabel={t('关闭', 'Close')} close={close}>
       <div className="kp-form">
         <label>
           {t('显示方式', 'Group by')}

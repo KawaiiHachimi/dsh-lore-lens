@@ -327,10 +327,10 @@
 }
 .kp-watch-new {
   display: inline-block;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
+  width: 5px;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--dsw-alias-state-warning-primary, #b57d4b);
   box-shadow: 0 0 0 2px var(--paper);
 }
 .kp-mail-row[data-unread='true'] .kp-subject strong {
@@ -752,23 +752,103 @@
   color: var(--accent);
   font-weight: 600;
 }
-.kp-rev-code .kp-rev-unchanged {
+.kp-rev-segmented button:has(svg) {
+  display: inline-grid;
+  place-items: center;
+  padding: 4px 7px;
+}
+.kp-rev-table-scroll {
+  margin-top: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--kp-control-radius);
+  background: var(--paper);
+}
+.kp-rev-table {
+  min-width: 100%;
+  font: 11px/1.65 var(--mono);
+}
+.kp-rev-table[data-layout='split'] {
+  min-width: min(100%, 480px);
+}
+.kp-rev-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--tint);
+  border-bottom: 1px solid var(--line);
   color: var(--muted);
 }
-.kp-rev-code .kp-rev-unchanged summary {
+.kp-rev-head span {
+  padding: 5px 8px;
+}
+.kp-rev-head span + span {
+  border-inline-start: 1px solid var(--line);
+}
+.kp-rev-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.kp-rev-cell {
+  display: grid;
+  grid-template-columns: 4.5ch minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  padding: 0 6px 0 4px;
+}
+.kp-rev-cell + .kp-rev-cell {
+  border-inline-start: 1px solid var(--line);
+}
+.kp-rev-line {
+  display: grid;
+  grid-template-columns: 4.5ch 1.5ch minmax(0, 1fr);
+  gap: 4px;
+  padding: 0 6px 0 4px;
+  min-width: 0;
+}
+.kp-rev-no {
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.kp-rev-sign {
+  color: var(--muted);
+  user-select: none;
+  text-align: center;
+}
+.kp-rev-cell code,
+.kp-rev-line code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+.kp-rev-cell[data-side='old'],
+.kp-rev-line[data-side='old'] {
+  background: color-mix(in srgb, var(--paper) 84%, #d8766d);
+}
+.kp-rev-cell[data-side='new'],
+.kp-rev-line[data-side='new'] {
+  background: color-mix(in srgb, var(--paper) 84%, #4aaf74);
+}
+.kp-rev-cell[data-side='empty'] {
+  background: color-mix(in srgb, var(--tint) 65%, transparent);
+}
+.kp-rev-skip {
+  border-block: 1px solid var(--line);
+}
+.kp-rev-skip > summary {
+  padding: 4px 10px;
+  color: var(--muted);
   cursor: pointer;
-  padding: 4px 8px;
-  border: 1px dashed var(--line);
-  border-radius: 5px;
-  color: var(--muted);
-  list-style: none;
+  font-size: 11px;
+  user-select: none;
 }
-.kp-rev-code .kp-rev-unchanged summary::-webkit-details-marker {
-  display: none;
-}
-.kp-rev-code .kp-rev-unchanged summary:hover {
+.kp-rev-skip > summary:hover {
   color: var(--accent);
-  border-color: var(--accent);
 }
 .kp-section-head {
   justify-content: space-between;
@@ -1065,6 +1145,10 @@
 .kp-line-number:focus-visible {
   color: var(--accent);
   text-decoration: underline;
+}
+.kp-paired-line .kp-line-number:hover,
+.kp-paired-line .kp-line-number:focus-visible {
+  color: var(--accent);
 }
 .kp-code-scroll td {
   white-space: pre;
@@ -1422,6 +1506,10 @@
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 2px var(--paper);
+}
+.kp-sync-badge[data-tone='error'] {
+  background: var(--dsw-alias-state-error-primary, #ad554a);
+  animation: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .kp-sync-badge {
@@ -2132,18 +2220,6 @@
 .kp-translation details summary {
   color: var(--muted);
   font-size: 11px;
-}
-.kp-rev-code {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font: 11px var(--mono);
-}
-.kp-rev-code span[data-side='new'] {
-  background: color-mix(in srgb, var(--paper) 82%, #4aaf74);
-}
-.kp-rev-code span[data-side='old'] {
-  background: color-mix(in srgb, var(--paper) 82%, #d8766d);
-  text-decoration: line-through;
 }
 .kp-code-scroll thead th {
   width: auto;

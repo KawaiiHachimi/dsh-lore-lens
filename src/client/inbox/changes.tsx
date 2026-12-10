@@ -40,6 +40,10 @@ function displayWidth(text: string) {
   return width;
 }
 
+function snapSplitWidth(percent: number) {
+  return Math.abs(percent - 50) <= 3.5 ? 50 : percent;
+}
+
 function SplitHunk({
   lines,
   wrap,
@@ -127,7 +131,7 @@ function SplitHunk({
         const current = drag.current;
         if (!current || current.id !== e.pointerId) return;
         const percent = ((e.clientX - current.rect.left) / current.rect.width) * 100;
-        onSplit(Math.min(80, Math.max(20, percent)));
+        onSplit(Math.min(80, Math.max(20, snapSplitWidth(percent))));
       }}
       onPointerUp={(e) => {
         if (drag.current?.id === e.pointerId) drag.current = undefined;
