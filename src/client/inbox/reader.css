@@ -613,10 +613,6 @@
 .kp-question [data-tooltip]:focus-visible::after {
   transform: translateY(0);
 }
-.kp-raw-tools [data-tooltip]::after {
-  right: auto;
-  left: 0;
-}
 .kp-answer-meta [data-tooltip]::after,
 .kp-inline-state [data-tooltip]::after {
   top: auto;

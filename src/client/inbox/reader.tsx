@@ -72,7 +72,6 @@ function RawMessage({
       <div className="kp-tools kp-raw-tools" role="group" aria-label={t('原信操作', 'Message actions')}>
         <button
           aria-label={t('复制邮件 ID', 'Copy Message-ID')}
-          data-tooltip={t('复制邮件 ID', 'Copy Message-ID')}
           onClick={() => copy(id)}
         >
           <Icon name="hash" size={14} />
@@ -80,7 +79,6 @@ function RawMessage({
         </button>
         <button
           aria-label={t('复制 Lore 链接', 'Copy Lore link')}
-          data-tooltip={t('复制 Lore 链接', 'Copy Lore link')}
           onClick={() => copy('https://lore.kernel.org/all/' + encodeURIComponent(id) + '/')}
         >
           <Icon name="link" size={14} />
@@ -88,7 +86,6 @@ function RawMessage({
         </button>
         <button
           aria-label={t('复制原信', 'Copy original')}
-          data-tooltip={t('复制原信', 'Copy original')}
           disabled={!raw?.available}
           onClick={() => raw && copy(raw.raw)}
         >
@@ -97,7 +94,6 @@ function RawMessage({
         </button>
         <button
           aria-label={t('导出 .eml', 'Export .eml')}
-          data-tooltip={t('导出 .eml', 'Export .eml')}
           disabled={!raw?.available}
           onClick={() => raw && downloadText(filename, raw.raw, 'message/rfc822')}
         >
