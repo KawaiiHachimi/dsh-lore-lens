@@ -16,6 +16,7 @@ import {
 } from '../../shared/timeline.js';
 import { getMail, rpc, streamAi } from '../api.js';
 import { Markdown } from '../markdown.js';
+import { normalizeCitationId, parseLoreCitation } from '../../shared/lore-link.js';
 import { formatDateTime, type Translate } from '../i18n.js';
 import { readLocal, writeLocal } from './reading-state.js';
 import { Icon, DisclosureTitle, message } from './ui.js';
@@ -363,18 +364,13 @@ export function Timeline({ data, lists, language, locale, budget, t, open }: Pro
           onClick={(e) => {
             const a = (e.target as HTMLElement).closest('a');
             if (!a) return;
-            const u = new URL(a.href);
-            if (u.hostname !== 'lore.kernel.org') return;
-            let mid = '';
-            try {
-              mid = decodeURIComponent(u.pathname.split('/').slice(2).join('/').replace(/\/$/, ''));
-            } catch {
-              return;
-            }
-            const hit = items.find((s) => s.mail.id === mid);
+            const citation = parseLoreCitation(a.href);
+            if (!citation) return;
+            const mid = normalizeCitationId(citation.id);
+            const hit = items.find((s) => normalizeCitationId(s.mail.id) === mid);
             if (hit) {
               e.preventDefault();
-              open(mid, hit.mail.subject);
+              open(hit.mail.id, hit.mail.subject);
             }
           }}
         >

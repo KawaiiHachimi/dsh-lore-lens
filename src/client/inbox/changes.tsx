@@ -304,6 +304,7 @@ export function Changes({
               disabled={!hunk}
               onClick={() => jump(hunk - 1)}
               aria-label={t('上一改动块', 'Previous hunk')}
+              title={t('上一改动块', 'Previous hunk')}
             >
               ↑
             </button>
@@ -314,6 +315,7 @@ export function Changes({
               disabled={hunk === file.hunks.length - 1}
               onClick={() => jump(hunk + 1)}
               aria-label={t('下一改动块', 'Next hunk')}
+              title={t('下一改动块', 'Next hunk')}
             >
               ↓
             </button>
@@ -403,6 +405,7 @@ export function Changes({
           tabIndex={nav ? 0 : -1}
           aria-orientation="vertical"
           aria-label={t('调整文件列表宽度', 'Resize file list')}
+          title={t('拖动调整文件列表宽度', 'Drag to resize the file list')}
           aria-valuemin={140}
           aria-valuemax={360}
           aria-valuenow={treeWidth}

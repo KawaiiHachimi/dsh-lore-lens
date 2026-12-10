@@ -3,6 +3,7 @@ import type { AiAction, AiScope, AiRequest } from '../../shared/types.js';
 import { copyText, streamAi } from '../api.js';
 import type { Translate } from '../i18n.js';
 import { Markdown } from '../markdown.js';
+import { normalizeCitationId, parseLoreCitation } from '../../shared/lore-link.js';
 import { DisclosureTitle, Icon, Tool, errorText, message } from './ui.js';
 
 import { FollowUp } from './follow-up.js';
@@ -190,24 +191,18 @@ export function AnalysisView({
                   onClick={(e) => {
                     const link = (e.target as HTMLElement).closest('a');
                     if (!link) return;
-                    const url = new URL(link.href);
-                    if (url.hostname !== 'lore.kernel.org') return;
-                    let target = '';
-                    try {
-                      target = decodeURIComponent(
-                        url.pathname.replace(/\/$/, '').split('/').slice(2).join('/'),
-                      );
-                    } catch {
-                      return;
-                    }
-                    const source = turn.sources.find((s) => s.id.toLowerCase() === target.toLowerCase());
+                    const citation = parseLoreCitation(link.href);
+                    if (!citation) return;
+                    const target = normalizeCitationId(citation.id);
+                    const source =
+                      turn.sources.find((s) => normalizeCitationId(s.id) === target) ??
+                      evidence.find((s) => normalizeCitationId(s.id) === target);
                     if (source) {
                       e.preventDefault();
-                      const h = url.hash.match(/^#(P|L)(\d+)$/);
                       viewSource(
                         source.id,
-                        h?.[1] === 'L' ? turn.task.filePath : undefined,
-                        h ? Number(h[2]) : undefined,
+                        citation.anchor?.kind === 'L' ? turn.task.filePath : undefined,
+                        citation.anchor?.value,
                       );
                     }
                   }}

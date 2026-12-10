@@ -195,6 +195,7 @@ export function Preferences({
                   <Icon name="inbox" />
                   <span>{list}</span>
                   <button
+                    title={t('移除订阅 ', 'Remove ') + list}
                     aria-label={t('移除订阅 ', 'Remove ') + list}
                     onClick={() =>
                       update(
