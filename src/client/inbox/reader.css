@@ -1432,6 +1432,7 @@
 .kp-dialog {
   width: min(500px, 94vw);
   max-height: 82vh;
+  overflow: hidden;
   padding: 0;
   color: var(--ink);
   border: 1px solid var(--line);
@@ -1444,8 +1445,9 @@
 }
 .kp-dialog > div {
   padding: 20px 22px;
-  max-height: 82vh;
+  max-height: calc(82vh - 2px);
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .kp-dialog header,
 .kp-dialog footer {
