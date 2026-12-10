@@ -46,6 +46,7 @@ export function letterBlocks(mail: ParsedMail): Block[] {
       const l = lines[i];
       if (/^---?\s*$/.test(l) || (kind === 'quote') !== /^>/.test(l)) break;
       if (kind === 'signature' && !/^[\w-]+-by:|^Fixes:|^Link:|^[ \t]/.test(l)) break;
+      if (kind === 'prose' && isDiffstatLine(l)) break;
       if (kind === 'prose' && /^(?:[\w-]+-by:|Fixes:|Link:|\t| {2,}|[-*+]\s|\d+[.)]\s)/.test(l)) break;
       i++;
     }

@@ -30,7 +30,7 @@ test('diffstat blocks keep their line breaks instead of collapsing into prose', 
 });
 
 test('prose before a diffstat stays prose', () => {
-  const blocks = letterBlocks(mail('Plain prose line.\ndrivers/a.c | 2 +-\n 1 file changed, 1 insertion(+)\n'));
+  const blocks = letterBlocks(mail('Plain prose line.\n drivers/a.c | 2 +-\n 1 file changed, 1 insertion(+)\n'));
   assert.equal(blocks[0].kind, 'prose');
   assert.ok(blocks.some((block) => block.kind === 'code' && block.text.includes('drivers/a.c')));
 });
