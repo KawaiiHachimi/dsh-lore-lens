@@ -1,0 +1,675 @@
+import type { ReviewTarget } from './review-links.js';
+import { Timeline } from './timeline.js';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import type { InboxRow, MailGetResult, MailSummary, RawMailResult, ThreadView, DiffMode } from '../../shared/types.js';
+import { getMail, copyText, downloadText, rpc } from '../api.js';
+import { formatDateTime, type Translate } from '../i18n.js';
+import { inboxRow } from '../../shared/inbox.js';
+import { letterBlocks } from './letter-blocks.js';
+import { LetterAttachments } from './letter.js';
+import { readLocal, writeLocal, exportName } from './reading-state.js';
+import { Versions } from './versions.js';
+import { TranslatableLetter } from './translation.js';
+import { saveUi } from './use-mailbox.js';
+import { Discussion } from './discussion.js';
+import { AnalysisView, type ReadingTask } from './analysis-view.js';
+import { Changes } from './changes.js';
+import { Icon, Tool, MailKind, Reveal, message } from './ui.js';
+import type { Mailbox } from './mailbox.js';
+
+type Tab = 'letter' | 'raw' | 'thread' | 'files' | 'versions';
+interface Props {
+  compareFrom?: string;
+  openLetter?: boolean;
+  active: boolean;
+  onReady: (id: string | undefined) => void;
+  aiOpen: boolean;
+  closeAi: () => void;
+  overlay: boolean;
+  divider: ReactNode;
+  parent?: string;
+  back: () => void;
+  id: string;
+  row: InboxRow;
+  box: Mailbox;
+  locale: 'zh' | 'en';
+  t: Translate;
+  select: (id: string, title?: string, seriesRow?: InboxRow) => void;
+  selectPart: (mail: MailSummary) => void;
+  notify: (text: string) => void;
+}
+function RawMessage({
+  id,
+  filename,
+  t,
+  notify,
+}: {
+  id: string;
+  t: Translate;
+  filename: string;
+
+  notify: Props['notify'];
+}) {
+  const [raw, setRaw] = useState<RawMailResult>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const abort = new AbortController();
+    rpc<RawMailResult>('raw.get', { id }, abort.signal)
+      .then((r) => {
+        if (!abort.signal.aborted) setRaw(r);
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted) setError(message(e, t));
+      });
+    return () => abort.abort();
+  }, [id]);
+  async function copy(value: string) {
+    notify((await copyText(value)) ? t('已复制', 'Copied') : t('复制失败', 'Copy failed'));
+  }
+  return (
+    <section className="kp-document kp-raw-view" aria-label={t('原始邮件', 'Raw message')}>
+      <div className="kp-tools kp-raw-tools" role="group" aria-label={t('原信操作', 'Message actions')}>
+        <button
+          aria-label={t('复制邮件 ID', 'Copy Message-ID')}
+          title={t('复制邮件 ID', 'Copy Message-ID')}
+          onClick={() => copy(id)}
+        >
+          <Icon name="hash" size={14} />
+          <span>{t('复制 ID', 'Copy ID')}</span>
+        </button>
+        <button
+          aria-label={t('复制 Lore 链接', 'Copy Lore link')}
+          title={t('复制 Lore 链接', 'Copy Lore link')}
+          onClick={() => copy('https://lore.kernel.org/all/' + encodeURIComponent(id) + '/')}
+        >
+          <Icon name="link" size={14} />
+          <span>{t('复制链接', 'Copy link')}</span>
+        </button>
+        <button
+          aria-label={t('复制原信', 'Copy original')}
+          title={t('复制原信', 'Copy original')}
+          disabled={!raw?.available}
+          onClick={() => raw && copy(raw.raw)}
+        >
+          <Icon name="copy" size={14} />
+          <span>{t('复制原信', 'Copy original')}</span>
+        </button>
+        <button
+          aria-label={t('导出 .eml', 'Export .eml')}
+          title={t('导出 .eml', 'Export .eml')}
+          disabled={!raw?.available}
+          onClick={() => raw && downloadText(filename, raw.raw, 'message/rfc822')}
+        >
+          <Icon name="download" size={14} />
+          <span>{t('导出 .eml', 'Export .eml')}</span>
+        </button>
+      </div>
+      {raw?.available ? (
+        <pre className="kp-raw">{raw.raw}</pre>
+      ) : (
+        <p>
+          {error ||
+            (raw
+              ? t('本地尚无这封邮件的原始记录。', 'Original message not cached.')
+              : t('正在读取…', 'Loading…'))}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function LetterSkeleton({ label }: { label: string }) {
+  return (
+    <div className="kp-letter-skeleton" role="status" aria-label={label}>
+      <span className="kp-skeleton kp-sk-heading" />
+      <span className="kp-skeleton kp-sk-line" />
+      <span className="kp-skeleton kp-sk-line" />
+      <span className="kp-skeleton kp-sk-line short" />
+      <span className="kp-skeleton kp-sk-line" />
+      <span className="kp-skeleton kp-sk-line short" />
+      <span className="kp-sr-only">{label}</span>
+    </div>
+  );
+}
+
+export function Reader({
+  compareFrom,
+  openLetter,
+  id,
+  row,
+  box,
+  t,
+  locale,
+  select,
+  selectPart,
+  notify,
+  active,
+  onReady,
+  aiOpen,
+  closeAi,
+  overlay,
+  divider,
+  parent,
+  back,
+}: Props) {
+  const [data, setData] = useState<MailGetResult>();
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [saved] = useState(() =>
+    readLocal<{ tab?: Tab; file?: string; positions?: Record<string, number> }>('position/' + id, {}),
+  );
+  const [tab, setTab] = useState<Tab>(
+    compareFrom ? 'versions' : openLetter ? 'letter' : ['raw', 'letter', 'thread', 'files', 'versions'].includes(saved.tab || '') ? saved.tab! : 'letter',
+  );
+  const [focusPath, setFocusPath] = useState<string | undefined>(saved.file);
+  const [headersOpen, setHeadersOpen] = useState(false);
+  const headersId = useId();
+  const positions = useRef(saved.positions || {});
+  const positionKey = tab === 'files' ? tab + '/' + (focusPath || '') : tab;
+  const mode = box.diffMode;
+  const setMode = (v: DiffMode) => {
+    box.setDiffMode(v);
+    saveUi({ diffMode: v });
+  };
+  const [keepDiscussion, setKeepDiscussion] = useState(tab === 'thread');
+  const [keepDiff, setKeepDiff] = useState(tab === 'files');
+  const [keepLetter, setKeepLetter] = useState(tab === 'letter');
+  const [threadBusy, setThreadBusy] = useState(false);
+  const [threadError, setThreadError] = useState('');
+  const [keepAi, setKeepAi] = useState(false);
+  useEffect(() => {
+    if (aiOpen && data?.mail) setKeepAi(true);
+  }, [aiOpen, data?.mail]);
+  useEffect(() => {
+    if (active) onReady(data?.mail ? id : undefined);
+  }, [active, onReady, id, data?.mail]);
+  const threadRequest = useRef<AbortController>();
+  const scroll = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const abort = new AbortController();
+    setError('');
+    getMail({ id, fetch: true }, abort.signal)
+      .then((result) => {
+        if (abort.signal.aborted) return;
+        setData(result);
+        setError(result.error || '');
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted) setError(message(e, t));
+      });
+    return () => abort.abort();
+  }, [id, attempt]);
+  useEffect(() => () => threadRequest.current?.abort(), []);
+  useLayoutEffect(() => {
+    if (!data) return;
+    if (tab === 'thread') setKeepDiscussion(true);
+    if (tab === 'files') setKeepDiff(true);
+    if (tab === 'letter') setKeepLetter(true);
+    const el = scroll.current;
+    if (el) el.scrollTop = positions.current[positionKey] || 0;
+    writeLocal('position/' + id, { tab, file: focusPath, positions: positions.current });
+  }, [tab, positionKey, data, focusPath, id, keepDiscussion, keepDiff, keepLetter]);
+  const summary = data?.summary;
+  const mail = data?.mail;
+  const language = box.settings.aiLanguage === 'auto' ? locale : box.settings.aiLanguage;
+  const title = summary?.baseSubject || (row.id === id ? row.title : '');
+  const star = !!box.flags.favorite[id.toLowerCase()];
+  const thread = data?.thread;
+  const files = mail?.patch.files || [];
+  const revisions = data?.revisions?.items || [];
+  const parts = data?.seriesParts || [];
+  const tabIcons = {
+    letter: 'envelope',
+    raw: 'raw',
+    thread: 'chat',
+    files: 'diff',
+    versions: 'versions',
+  } as const;
+  const tabs: [Tab, string, number?][] = [['letter', t('正文', 'Letter')]];
+  tabs.push(['thread', t('讨论', 'Discussion'), Math.max(0, (thread?.count ?? 1) - 1)]);
+  if (files.length || !data) tabs.push(['files', t('代码差异', 'Diff'), files.length]);
+  if (revisions.length > 1 || (summary?.patchVersion ?? row.version ?? 0) > 1)
+    tabs.push(['versions', t('版本', 'Versions'), revisions.length]);
+  tabs.push(['raw', t('原始邮件', 'Raw message')]);
+  const plain: ReadingTask = {
+    action: 'plain',
+    scope: 'mail',
+    label: t('当前邮件', 'Current mail'),
+    source: t('当前邮件', 'Current message') + ' · ' + title,
+    citationHint:
+      mail && mail.bodyFormat !== 'html'
+        ? 'For claims supported by these passages, link [source](https://lore.kernel.org/r/' +
+          encodeURIComponent(id) +
+          '#P<number>). Passage anchors: ' +
+          letterBlocks(mail)
+            .slice(0, 8)
+            .map((b, i) => 'P' + (i + 1) + '=' + b.text.slice(0, 75))
+            .join(' | ')
+        : undefined,
+  };
+  const tasks: ReadingTask[] = [];
+  const suggest = (task: ReadingTask, zh: string, en: string) => tasks.push({ ...task, label: t(zh, en) });
+  if (mail?.isPatch) {
+    suggest(plain, '这个补丁要解决什么问题？', 'What problem does this patch address?');
+    suggest(plain, '哪些设备或使用场景会受影响？', 'Which devices or use cases are affected?');
+    suggest(plain, '修改前后，用户能感受到什么区别？', 'What difference might a user notice?');
+  } else {
+    suggest(plain, '作者最想解决的问题是什么？', 'What is the author trying to resolve?');
+    suggest(plain, '作者希望维护者给出什么反馈？', 'What feedback is the author looking for?');
+  }
+  suggest(plain, '邮件中有哪些测试结果？', 'What test results does the email report?');
+  suggest(
+    plain,
+    '哪些结论已经确认，哪些还待验证？',
+    'Which conclusions are confirmed and which need verification?',
+  );
+  suggest(plain, '能用通俗的话解释关键术语吗？', 'Can you explain the key terms in plain language?');
+  if (parts.length > 1) {
+    const series: ReadingTask = {
+      action: 'explain',
+      scope: 'series',
+      label: '',
+      source: t('已收录系列邮件', 'Cached series messages') + ' · ' + parts.length,
+    };
+    suggest(series, '这组补丁分别负责什么？', 'What does each patch in this series do?');
+    suggest(series, '这组补丁应该按什么顺序阅读？', 'In what order should I read this series?');
+  }
+  const threadTask: ReadingTask = {
+    action: 'thread-summary',
+    scope: 'thread',
+    label: t('讨论焦点', 'Discussion highlights'),
+    source: t('已收录讨论', 'Cached thread') + ' · ' + (thread?.count ?? 0),
+  };
+  if ((thread?.count ?? 0) > 1) {
+    suggest(threadTask, '评审者还有哪些顾虑？', 'What concerns did reviewers raise?');
+    suggest(threadTask, '讨论中达成了哪些共识？', 'What did the participants agree on?');
+    suggest(threadTask, '根据这些回复，下一步是什么？', 'What are the next steps according to the replies?');
+  }
+  const fileTask: ReadingTask = {
+    action: 'code-analysis',
+    citationHint:
+      'For a known new-file line number use [source](https://lore.kernel.org/r/' +
+      encodeURIComponent(id) +
+      '#L<number>).',
+    scope: 'file',
+    filePath: focusPath || files[0]?.path,
+    label: t('解读当前文件', 'Explain file'),
+    source: focusPath || files[0]?.path || '',
+  };
+  if (tab === 'files' && fileTask.filePath) {
+    suggest(fileTask, '这个文件的哪处改动最关键？', 'Which change in this file matters most?');
+    suggest(fileTask, '修改前后的执行路径有什么不同？', 'How does the execution path change?');
+    suggest(fileTask, '哪些边界情况值得测试？', 'Which edge cases are worth testing?');
+  }
+  const currentTask = tab === 'files' ? fileTask : tab === 'thread' ? threadTask : plain;
+  const sourceMails = [...(thread?.flat.map((n) => n.summary) ?? []), ...parts];
+  const evidence = Array.from(
+    new Map(
+      [...(summary ? [summary] : []), ...sourceMails].map((m) => [
+        m.id,
+        { id: m.id, title: m.baseSubject || m.subject, author: m.fromName },
+      ]),
+    ).values(),
+  );
+  const [review, setReview] = useState<ReviewTarget>();
+  const [reviewPath, setReviewPath] = useState('');
+  function inspectReview(target: ReviewTarget) {
+    setReviewPath(target.location.path);
+    setReview(target);
+  }
+  function returnToReview() {
+    const origin = review?.origin;
+    setReview(undefined);
+    requestAnimationFrame(() => origin?.focus({ preventScroll: true }));
+  }
+  const [lineJump, setLineJump] = useState<{ path: string; line: number; sequence: number }>();
+  function viewSource(target: string, path?: string, line?: number, quote?: string) {
+    if (path && files.some((f) => f.path === path)) {
+      showFile(path);
+      if (line) setLineJump({ path, line, sequence: Date.now() });
+    } else if (target === id) {
+      setTab('letter');
+      requestAnimationFrame(() => {
+        const el =
+          (line
+            ? scroll.current?.querySelector<HTMLElement>('[data-paragraph="' + (line - 1) + '"]')
+            : undefined) ||
+          Array.from(scroll.current?.querySelectorAll<HTMLElement>('.kp-prose p,.kp-prose pre') ?? []).find(
+            (p) => quote && p.textContent?.includes(quote),
+          );
+        if (el) {
+          el.tabIndex = -1;
+          el.focus();
+          el.scrollIntoView({ block: 'center' });
+        }
+      });
+    } else {
+      const source =
+        evidence.find((s) => s.id === target) || thread?.flat.find((n) => n.id === target)?.summary;
+      if (source) select(target, 'title' in source ? source.title : source.baseSubject);
+    }
+    if (overlay) closeAi();
+  }
+  const initialSummary: ReadingTask = {
+    ...plain,
+    action: 'custom',
+    label: t('AI 摘要', 'AI summary'),
+    citationHint: [
+      'Summarize this email in at most three sentences: its main point, the concrete change or question, and the status or evidence stated by the author. If a detail is unknown, omit it. Lead with the main point. Do not add headings.',
+      plain.citationHint,
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  };
+  function showFile(path: string) {
+    setFocusPath(path);
+    setTab('files');
+  }
+  async function fetchThread() {
+    if (threadRequest.current) return;
+    const abort = new AbortController();
+    threadRequest.current = abort;
+    setThreadBusy(true);
+    setThreadError('');
+    try {
+      const result = await rpc<{ thread?: ThreadView; error?: string }>(
+        'thread.load',
+        { id, fetchRemote: true },
+        abort.signal,
+      );
+      if (abort.signal.aborted) return;
+      if (result.error) setThreadError(result.error);
+      if (result.thread) setData((prev) => prev && { ...prev, thread: result.thread });
+      if (result.thread && !result.error) {
+        const updated = await getMail({ id, fetch: false }, abort.signal);
+        if (!abort.signal.aborted) setData({ ...updated, thread: result.thread });
+      }
+    } catch (e) {
+      if (!abort.signal.aborted) setThreadError(message(e, t));
+    } finally {
+      threadRequest.current = undefined;
+      if (!abort.signal.aborted) setThreadBusy(false);
+    }
+  }
+  const author = mail?.fromName || summary?.fromName || (id === row.id ? row.author : '');
+  const email = mail?.fromEmail || summary?.fromEmail || (id === row.id ? row.authorEmail : '');
+  const sender = author && email && author !== email ? `${author} <${email}>` : email || author;
+  const to = mail?.mime?.to ?? mail?.to ?? summary?.to ?? [];
+  const cc = mail?.mime?.cc ?? [];
+  const sentDate = mail?.rawHeaders?.find(([name]) => name.toLowerCase() === 'date')?.[1]
+    || formatDateTime(summary?.date || (id === row.id ? row.date : 0), locale);
+  return (
+    <>
+      <div
+        hidden={!!review}
+        className="kp-primary-column"
+        data-covered={overlay && aiOpen}
+        ref={(el) => {
+          if (el) el.inert = overlay && aiOpen;
+        }}
+      >
+        {parent && (
+          <button className="kp-return" onClick={back}>
+            <Icon name="back" size={14} />
+            {t('返回 ', 'Back to ')}
+            {parent}
+          </button>
+        )}
+        <header className="kp-letterhead">
+          <h2>
+            <button
+              type="button"
+              className="kp-header-toggle"
+              aria-expanded={headersOpen}
+              aria-controls={headersId}
+              title={headersOpen ? t('收起收发信息', 'Hide message details') : t('展开收发信息', 'Show message details')}
+              onClick={() => setHeadersOpen(!headersOpen)}
+            >
+              <span>{title || t('正在打开邮件…', 'Opening message…')}</span>
+              <Icon name="right" size={15} />
+            </button>
+          </h2>
+          <div className="kp-byline">
+            <span className="kp-sender" title={summary?.fromEmail}>
+              {author}
+            </span>
+            <span>·</span>
+            <span className="kp-origin">{summary?.list || row.list}</span>
+            <time>{formatDateTime(summary?.date || row.date, locale)}</time>
+            <span className="kp-type">
+              <MailKind type={summary?.type || row.type} version={summary?.patchVersion} t={t} />
+              {summary?.patchTotal
+                ? ' · ' +
+                  (summary.isCover
+                    ? t(
+                        '系列说明 · ' + summary.patchTotal + ' 个补丁',
+                        'Cover · ' + summary.patchTotal + ' patches',
+                      )
+                    : t(
+                        '第 ' + summary.patchIndex + ' 个，共 ' + summary.patchTotal + ' 个',
+                        'Patch ' + summary.patchIndex + ' of ' + summary.patchTotal,
+                      ))
+                : ''}
+            </span>
+            <span className="kp-flex" />
+            <Tool
+              icon="star"
+              label={star ? t('取消收藏', 'Unstar') : t('收藏邮件', 'Star message')}
+              active={star}
+              onClick={() => void box.favorite(id, !star)}
+            />
+            <a
+              className="kp-tool"
+              aria-label={t('在 Lore 打开', 'Open on Lore')}
+              title={t('在 Lore 打开', 'Open on Lore')}
+              href={'https://lore.kernel.org/all/' + encodeURIComponent(id) + '/'}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon name="external" />
+            </a>
+          </div>
+          <div id={headersId}>
+            <Reveal open={headersOpen}>
+              <dl className="kp-address-details">
+                {sender && <><dt>{t('发件人', 'From')}</dt><dd>{sender}</dd></>}
+                {to.length > 0 && <><dt>{t('收件人', 'To')}</dt><dd>{to.join(', ')}</dd></>}
+                {cc.length > 0 && <><dt>{t('抄送', 'Cc')}</dt><dd>{cc.join(', ')}</dd></>}
+                <dt>{t('发送时间', 'Sent')}</dt><dd>{sentDate}</dd>
+              </dl>
+            </Reveal>
+          </div>
+        </header>
+        <nav className="kp-tabs" aria-label={t('邮件内容', 'Message views')}>
+          {tabs.map(([key, label, count]) => (
+            <button
+              key={key}
+              disabled={!data && key !== 'letter'}
+              className="kp-view-button"
+              aria-label={count ? label + ' (' + count + ')' : label}
+              title={label}
+              aria-pressed={tab === key}
+              onClick={() => setTab(key)}
+            >
+              <Icon name={tabIcons[key]} size={14} />
+              <span>{label}</span>
+              {!!count && <small>{count}</small>}
+            </button>
+          ))}
+          <span className="kp-flex" />
+        </nav>
+        <div className="kp-reading-layout">
+          <div
+            className="kp-letter-scroll"
+            ref={scroll}
+            onScroll={(e) => {
+              if (!data || !e.currentTarget.clientHeight) return;
+              positions.current[positionKey] = e.currentTarget.scrollTop;
+              writeLocal('position/' + id, { tab, file: focusPath, positions: positions.current });
+            }}
+          >
+            {error && (
+              <div className="kp-notice" role="alert">
+                {error} <button onClick={() => setAttempt((a) => a + 1)}>{t('重新读信', 'Retry')}</button>
+              </div>
+            )}
+            {(keepLetter || tab === 'letter') && (
+              <div className="kp-document" hidden={tab !== 'letter'}>
+                {mail ? (
+                  <>
+                    <TranslatableLetter
+                      inspect={inspectReview}
+                      key={id + language}
+                      mail={mail}
+                      images={box.settings.loadRemoteImages}
+                      language={language}
+                      visible={active && tab === 'letter'}
+                      budget={box.settings.aiContextBudget}
+                      t={t}
+                      notify={notify}
+                    />
+                    <LetterAttachments mail={mail} parts={parts} select={selectPart} showFile={showFile} t={t} />
+                  </>
+                ) : (
+                  error ? (
+                    <p className="kp-muted">{summary?.excerpt}</p>
+                  ) : (
+                    <LetterSkeleton label={t('正在读取正文…', 'Loading message…')} />
+                  )
+                )}
+              </div>
+            )}
+            {(tab === 'thread' || keepDiscussion) && (
+              <div hidden={tab !== 'thread'}>
+                <Discussion
+                  inspect={inspectReview}
+                  key={id + language}
+                  visible={active && tab === 'thread'}
+                  language={language}
+                  budget={box.settings.aiContextBudget}
+                  thread={thread}
+                  id={id}
+                  locale={locale}
+                  t={t}
+                  busy={threadBusy}
+                  error={threadError}
+                  load={fetchThread}
+                  open={(next) => {
+                    if (next === id) {
+                      setTab('letter');
+                      return;
+                    }
+                    const summary = thread?.flat.find((n) => n.id === next)?.summary;
+                    select(
+                      next,
+                      summary?.baseSubject || summary?.subject,
+                      summary
+                        ? inboxRow({
+                            kind: 'mail',
+                            summary,
+                            favorite: !!box.flags.favorite[next.toLowerCase()],
+                            replyCount: 0,
+                            isReply: !!summary.inReplyTo,
+                          })
+                        : undefined,
+                    );
+                  }}
+                />
+              </div>
+            )}
+            {(tab === 'files' || keepDiff) && mail && (
+              <div className="kp-diff-view" hidden={tab !== 'files'}>
+                <Changes
+                  mail={mail}
+                  t={t}
+                  path={focusPath}
+                  selectPath={setFocusPath}
+                  lineJump={lineJump}
+                  mode={mode}
+                  setMode={setMode}
+                />
+              </div>
+            )}
+            {tab === 'versions' && mail && (
+              <Versions
+                mail={mail}
+                items={revisions}
+                compareFrom={compareFrom}
+                t={t}
+                select={select}
+                original={() => {
+                  setTab('letter');
+                  requestAnimationFrame(() =>
+                    scroll.current?.querySelector('[data-change-note]')?.scrollIntoView({ block: 'center' }),
+                  );
+                }}
+              />
+            )}
+            {tab === 'raw' && (
+              <RawMessage
+                id={id}
+                filename={exportName(
+                  summary || { baseSubject: row.title, id, patchVersion: row.version },
+                  'eml',
+                )}
+                t={t}
+                notify={notify}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+      {review && (
+        <div className="kp-primary-column kp-review-diff" data-covered={overlay && aiOpen}
+          ref={(el) => { if (el) el.inert = overlay && aiOpen; }}>
+          <button className="kp-return" onClick={returnToReview}>
+            <Icon name="back" size={14} /> {t('返回评审意见', 'Back to review comment')}
+          </button>
+          <h3>{review.mail.subject}</h3>
+          <div className="kp-diff-view">
+            <Changes mail={review.mail} path={reviewPath} selectPath={setReviewPath} mode={mode} setMode={setMode}
+              t={t} lineJump={review.location} />
+          </div>
+        </div>
+      )}
+      {divider}
+      {(aiOpen || keepAi) && data?.mail && (
+        <aside
+          hidden={!aiOpen}
+          ref={(el) => {
+            if (el) el.inert = !aiOpen;
+          }}
+          className="kp-companion kp-analysis"
+          aria-label={t('AI 阅读助手', 'AI reading assistant')}
+        >
+          <AnalysisView
+            key={id + language + box.settings.aiModel + box.settings.aiProvider}
+            id={id}
+            timeline={
+              data && (
+                <Timeline
+                  data={data}
+                  lists={box.settings.watchedLists}
+                  language={language}
+                  locale={locale}
+                  budget={box.settings.aiContextBudget}
+                  t={t}
+                  open={select}
+                />
+              )
+            }
+            initial={initialSummary}
+            choices={tasks}
+            current={currentTask}
+            evidence={evidence}
+            viewSource={viewSource}
+            language={language}
+            t={t}
+            notify={notify}
+            close={closeAi}
+          />
+        </aside>
+      )}
+    </>
+  );
+}

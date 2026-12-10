@@ -1,0 +1,522 @@
+import { useEffect, useState } from 'react';
+import type {
+  BootstrapData,
+  ModelListResult,
+  ProviderProbe,
+  Settings,
+  SavedView,
+} from '../../shared/types.js';
+import { rpc } from '../api.js';
+import { splitFilter, filterQuery, userViews, writeLocal } from './reading-state.js';
+import type { Translate } from '../i18n.js';
+import { DisclosureTitle, Dialog, Icon, message } from './ui.js';
+import type { Mailbox } from './mailbox.js';
+
+interface Props {
+  boot: BootstrapData;
+  knownLists?: string[];
+  box: Mailbox;
+  t: Translate;
+  close: () => void;
+}
+export function Preferences({
+  boot,
+  knownLists = boot.knownLists,
+  box,
+  t,
+  close,
+}: Props) {
+  const [draft, setDraft] = useState(box.settings);
+  const [tab, setTab] = useState<'archives' | 'reading' | 'network'>('archives');
+  const [name, setName] = useState('');
+  const [chosenArchive, setChosenArchive] = useState('');
+  const candidates = knownLists.filter((id) => !draft.watchedLists.includes(id) &&
+    id.toLowerCase().includes(name.trim().toLowerCase()));
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [probe, setProbe] = useState('');
+  const [probing, setProbing] = useState(false);
+  const [models, setModels] = useState<ModelListResult>();
+  useEffect(() => {
+    if (tab !== 'reading') return;
+    const controller = new AbortController();
+    rpc<ModelListResult>('models.list', {}, controller.signal)
+      .then((v) => {
+        if (!controller.signal.aborted) setModels(v);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(message(e, t));
+      });
+    return () => controller.abort();
+  }, [tab]);
+  const update = <K extends keyof Settings>(key: K, value: Settings[K]) =>
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  function add(value: string) {
+    const id = value.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._+-]*$/.test(id)) {
+      setError(t('请填写归档短名，例如 linux-pm。', 'Use an archive name such as linux-pm.'));
+      return;
+    }
+    if (!draft.watchedLists.includes(id)) {
+      if (draft.watchedLists.length >= 20) {
+        setError(t('最多订阅 20 个归档。', 'Up to 20 subscriptions.'));
+        return;
+      }
+      update('watchedLists', [...draft.watchedLists, id]);
+    }
+    setName('');
+    setChosenArchive('');
+    setError('');
+  }
+  async function save() {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await rpc<{ settings: Settings }>('settings.update', { settings: draft });
+      box.applySettings(r.settings);
+      close();
+    } catch (e) {
+      setError(message(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function testSource(providerId: string) {
+    setProbing(true);
+    setProbe('');
+    try {
+      const result = await rpc<{ probe: ProviderProbe }>('providers.probe', { providerId, config: draft });
+      setProbe(result.probe.message);
+    } catch (e) {
+      setProbe(message(e, t));
+    } finally {
+      setProbing(false);
+    }
+  }
+  return (
+    <Dialog title={t('订阅与设置', 'Subscriptions and settings')} close={close}>
+      <nav className="kp-dialog-tabs">
+        {(
+          [
+            ['archives', t('订阅', 'Subscriptions')],
+            ['reading', t('阅读', 'Reading')],
+            ['network', t('连接', 'Connection')],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+      <div className="kp-form">
+        {tab === 'archives' && (
+          <>
+            <div className="kp-archive-picker">
+              <label>
+                {t('添加邮件列表', 'Add mailing list')}
+                <input
+                  value={name}
+                  aria-label={t('搜索或输入归档短名', 'Search or enter an archive ID')}
+                  placeholder={t('搜索名称，或输入归档短名', 'Search by name or enter an archive ID')}
+                  onChange={(event) => { setName(event.target.value); setChosenArchive(''); }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && !event.nativeEvent.isComposing && name.trim()) {
+                      event.preventDefault();
+                      add(name);
+                    }
+                  }}
+                />
+              </label>
+              <div className="kp-input-pair">
+                <select
+                  aria-label={t('可订阅的归档', 'Available archives')}
+                  value={chosenArchive}
+                  disabled={!candidates.length}
+                  onChange={(event) => setChosenArchive(event.target.value)}
+                >
+                  <option value="" disabled>
+                    {candidates.length
+                      ? t('选择要添加的归档…', 'Choose an archive to add…')
+                      : t('没有匹配的归档', 'No matching archives')}
+                  </option>
+                  {candidates.map((id) => <option key={id} value={id}>{id}</option>)}
+                </select>
+                <button onClick={() => add(chosenArchive || name)} disabled={!chosenArchive && !name.trim()}>
+                  {t('添加', 'Add')}
+                </button>
+              </div>
+            </div>
+            {!draft.watchedLists.length && (
+              <p role="alert">{t('至少选择一个归档后可以保存。', 'Select at least one archive to save.')}</p>
+            )}
+            <ul className="kp-subscriptions">
+              {draft.watchedLists.map((list) => (
+                <li key={list}>
+                  <Icon name="inbox" />
+                  <span>{list}</span>
+                  <button
+                    aria-label={t('移除订阅 ', 'Remove ') + list}
+                    onClick={() =>
+                      update(
+                        'watchedLists',
+                        draft.watchedLists.filter((n) => n !== list),
+                      )
+                    }
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <label>
+              {t('自动同步间隔（分钟）', 'Sync interval (minutes)')}
+              <input
+                type="number"
+                min="1"
+                max="1440"
+                value={draft.syncIntervalMinutes}
+                onChange={(e) => update('syncIntervalMinutes', Number(e.target.value))}
+              />
+            </label>
+          </>
+        )}
+        {tab === 'reading' && (
+          <>
+            <label>
+              {t('界面语言', 'Interface language')}
+              <select
+                value={draft.locale}
+                onChange={(e) => update('locale', e.target.value as Settings['locale'])}
+              >
+                <option value="auto">{t('跟随 DSH', 'Follow DSH')}</option>
+                <option value="zh">简体中文</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>
+              {t('译文与解读语言', 'Translation and explanation language')}
+              <select
+                value={draft.aiLanguage}
+                onChange={(e) => update('aiLanguage', e.target.value as Settings['aiLanguage'])}
+              >
+                <option value="auto">{t('跟随界面', 'Match interface')}</option>
+                <option value="zh">简体中文</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>
+              {t('阅读模型', 'Reading model')}
+              <select
+                value={JSON.stringify([draft.aiProvider, draft.aiModel])}
+                onChange={(e) => {
+                  const [aiProvider, aiModel] = JSON.parse(e.target.value);
+                  setDraft((v) => ({ ...v, aiProvider, aiModel }));
+                }}
+              >
+                <option value={'["",""]'}>
+                  {t('DSH 默认模型', 'DSH default') +
+                    (models?.defaultSelection ? ' · ' + models.defaultSelection.model : '')}
+                </option>
+                {draft.aiModel &&
+                  !models?.models.some((m) => m.provider === draft.aiProvider && m.id === draft.aiModel) && (
+                    <option value={JSON.stringify([draft.aiProvider, draft.aiModel])}>{draft.aiModel}</option>
+                  )}
+                {models?.models.map((m) => (
+                  <option key={m.provider + '/' + m.id} value={JSON.stringify([m.provider, m.id])}>
+                    {m.providerName} · {m.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.hideBots}
+                onChange={(e) => update('hideBots', e.target.checked)}
+              />
+              {t('隐藏自动测试邮件', 'Hide automated reports')}
+            </label>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.loadRemoteImages}
+                onChange={(e) => update('loadRemoteImages', e.target.checked)}
+              />
+              {t('显示邮件里的远程图片', 'Load remote images in mail')}
+            </label>
+          </>
+        )}
+        {tab === 'network' && (
+          <>
+            <ul className="kp-source-status">
+              {box.settings.watchedLists.map((list) => {
+                const cursor = box.status.cursors[list];
+                return (
+                  <li key={list}>
+                    <b>{list}</b> <span>{cursor?.providerId ?? t('尚未同步', 'Not synced')}</span>
+                    <small>
+                      {box.scopeErrors[list] ||
+                        (cursor?.updatedAt
+                          ? t('最近成功 ', 'Last success ') + new Date(cursor.updatedAt).toLocaleString()
+                          : t('暂无成功记录', 'No successful sync'))}
+                    </small>
+                  </li>
+                );
+              })}
+            </ul>
+            <details>
+              <DisclosureTitle>{t('高级连接参数', 'Advanced connection settings')}</DisclosureTitle>
+              <div className="kp-form">
+                <label>
+                  {t('主要来源', 'Primary source')}
+                  <select
+                    value={draft.primarySource}
+                    onChange={(e) => update('primarySource', e.target.value as Settings['primarySource'])}
+                  >
+                    <option value="auto">{t('自动选择', 'Automatic')}</option>
+                    <option value="lore-http">Lore HTTP</option>
+                    <option value="lore-nntp">Lore NNTP</option>
+                  </select>
+                </label>
+                <label>
+                  {t('备用来源', 'Fallback source')}
+                  <select
+                    value={draft.fallbackSource}
+                    onChange={(e) => update('fallbackSource', e.target.value as Settings['fallbackSource'])}
+                  >
+                    <option value="none">{t('无', 'None')}</option>
+                    <option value="lore-http">Lore HTTP</option>
+                    <option value="lore-nntp">Lore NNTP</option>
+                  </select>
+                </label>
+                <label>
+                  HTTP URL
+                  <input
+                    type="url"
+                    value={draft.http.baseUrl}
+                    onChange={(e) => update('http', { ...draft.http, baseUrl: e.target.value })}
+                  />
+                </label>
+                <label>
+                  NNTP
+                  <input
+                    value={draft.nntp.host}
+                    onChange={(e) => update('nntp', { ...draft.nntp, host: e.target.value })}
+                  />
+                </label>
+                <label>
+                  {t('端口', 'Port')}
+                  <input
+                    type="number"
+                    min="1"
+                    max="65535"
+                    value={draft.nntp.port}
+                    onChange={(e) => update('nntp', { ...draft.nntp, port: Number(e.target.value) })}
+                  />
+                </label>
+                <label className="kp-check">
+                  <input
+                    type="checkbox"
+                    checked={draft.nntp.tls}
+                    onChange={(e) => update('nntp', { ...draft.nntp, tls: e.target.checked })}
+                  />
+                  TLS
+                </label>
+                <div className="kp-tools">
+                  {['http', 'nntp'].map((protocol) => (
+                    <button key={protocol} disabled={probing} onClick={() => testSource('lore-' + protocol)}>
+                      {t('测试 ', 'Test ')}
+                      {protocol.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+                {probe && <p role="status">{probe}</p>}
+              </div>
+            </details>
+          </>
+        )}
+      </div>
+      {error && (
+        <p className="kp-notice" role="alert">
+          {error}
+        </p>
+      )}
+      <footer>
+        <button onClick={close}>{t('取消', 'Cancel')}</button>
+        <button
+          className="kp-primary"
+          onClick={save}
+          disabled={
+            busy ||
+            !draft.watchedLists.length ||
+            draft.syncIntervalMinutes < 1 ||
+            draft.syncIntervalMinutes > 1440
+          }
+        >
+          {t('保存设置', 'Save settings')}
+        </button>
+      </footer>
+    </Dialog>
+  );
+}
+
+export function Filters({ box, t, close }: Props) {
+  // Keep arbitrary advanced queries intact. Structured conditions can be added independently.
+  const fields = splitFilter(box.draft);
+  const [query, setQuery] = useState(fields.text);
+  const [author, setAuthor] = useState(fields.author);
+  const [type, setType] = useState(fields.type);
+  const [since, setSince] = useState(fields.since);
+  const [scope, setScope] = useState(box.scope),
+    [filter, setFilter] = useState(box.filter);
+  const [mode, setMode] = useState(box.mode);
+  const { views, setViews } = box;
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const compiled = filterQuery({ text: query, author, type, since });
+  function apply() {
+    box.setMode(mode);
+    box.applyQuery(compiled);
+    box.setScope(scope);
+    box.setFilter(filter);
+    close();
+  }
+  async function saveView() {
+    try {
+      const res = await rpc<{ view: SavedView; views: SavedView[] }>('views.save', {
+        name,
+        query: compiled || 'since:1970-01-01',
+        mode,
+        scope,
+        readFilter: filter,
+      });
+      // Older linked hosts retain only the query and mode. Keep their extra view fields locally.
+      writeLocal('view/' + res.view.id, { scope, readFilter: filter, query: compiled });
+      setViews(userViews(res.views));
+      setName('');
+    } catch (e) {
+      setError(message(e, t));
+    }
+  }
+  return (
+    <Dialog title={t('筛选与视图', 'Filters and views')} close={close}>
+      <div className="kp-form">
+        <label>
+          {t('显示方式', 'Group by')}
+          <select value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <option value="topic">{t('按讨论主题', 'Discussion topic')}</option>
+            <option value="mail">{t('逐封邮件', 'Individual messages')}</option>
+            <option value="patch">{t('只看补丁', 'Patches only')}</option>
+          </select>
+        </label>
+        <details open={!!query}>
+          <DisclosureTitle>{t('关键词与高级表达式', 'Keywords and advanced expression')}</DisclosureTitle>
+          <label>
+            {t('搜索条件', 'Search terms')}
+            <input value={query} onChange={(e) => setQuery(e.target.value)} />
+          </label>
+        </details>
+        <label>
+          {t('作者或邮箱', 'Author or email')}
+          <input value={author} onChange={(e) => setAuthor(e.target.value)} />
+        </label>
+        <div className="kp-two">
+          <label>
+            {t('类型', 'Type')}
+            <select value={type} onChange={(e) => setType(e.target.value)}>
+              <option value="">{t('全部', 'All')}</option>
+              <option value="patch">Patch</option>
+              <option value="rfc">RFC</option>
+              <option value="pull">Pull request</option>
+              <option value="discuss">{t('讨论', 'Discussion')}</option>
+            </select>
+          </label>
+          <label>
+            {t('时间范围', 'Date range')}
+            <select value={since} onChange={(e) => setSince(e.target.value)}>
+              <option value="">{t('全部时间', 'Any time')}</option>
+              {[1, 7, 30].map((n) => (
+                <option key={n} value={n + 'd'}>
+                  {t('过去 ' + n + ' 天', 'Last ' + n + ' days')}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <details>
+          <DisclosureTitle>
+            {t('保存的视图', 'Saved views')} · {views.length}
+          </DisclosureTitle>
+          {!views.length && <p className="kp-muted">{t('尚未保存视图', 'No saved views yet')}</p>}
+          <ul className="kp-subscriptions">
+            {views.map((v) => (
+              <li key={v.id}>
+                <button
+                  onClick={() => {
+                    const f = splitFilter(v.query);
+                    setQuery(f.text);
+                    setAuthor(f.author);
+                    setType(f.type);
+                    setSince(f.since);
+                    setScope(v.scope ?? '');
+                    setFilter(v.readFilter ?? 'all');
+                    if (v.mode) setMode(v.mode);
+                  }}
+                >
+                  {v.name}
+                </button>
+                <button
+                  title={t('删除视图', 'Delete view')}
+                  aria-label={t('删除视图 ', 'Delete view ') + v.name}
+                  onClick={async () => {
+                    try {
+                      const r = await rpc<{ views: SavedView[] }>('views.remove', { id: v.id });
+                      setViews(userViews(r.views));
+                      writeLocal('view/' + v.id, {});
+                    } catch (e) {
+                      setError(message(e, t));
+                    }
+                  }}
+                >
+                  <Icon name="trash" size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label>
+            {t('保存当前条件', 'Save these filters')}
+            <span className="kp-input-pair">
+              <input
+                value={name}
+                placeholder={t('视图名称', 'View name')}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <button onClick={saveView} disabled={!name.trim()}>
+                {t('保存', 'Save')}
+              </button>
+            </span>
+          </label>
+        </details>
+        {error && <p className="kp-notice">{error}</p>}
+      </div>
+      <footer>
+        <button
+          onClick={() => {
+            setQuery('');
+            setAuthor('');
+            setType('');
+            setSince('');
+            setMode('topic');
+            setScope('');
+            setFilter('all');
+          }}
+        >
+          {t('重置', 'Reset')}
+        </button>
+        <button className="kp-primary" onClick={apply}>
+          {t('应用筛选', 'Apply filters')}
+        </button>
+      </footer>
+    </Dialog>
+  );
+}

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Lore Lens",
+    "description": "Read Linux patch series and discussions in a single inbox. Translate a message, explore its impact, follow replies and inspect individual file diffs.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,342 @@
+/** Authenticated browser RPC surface for the Lore Lens panel. */
+import type { BootstrapData, MailGetResult, RawMailResult, RpcResponse } from '../shared/types.js';
+import { inboxPage } from '../shared/inbox.js';
+import { sanitizeSettingsInput, type Store } from './store.js';
+import type { ProviderRegistry } from './providers/registry.js';
+import { mailGetResultFromEngine, type SyncEngine } from './sync/engine.js';
+import { isAbortLike, ProviderError } from './providers/types.js';
+import { listAvailableModels } from './ai/service.js';
+import { normalizeMsgIdKey } from './mail/encoding.js';
+
+export interface RpcDeps {
+  ctx: any;
+  store: Store;
+  registry: ProviderRegistry;
+  engine: SyncEngine;
+}
+
+function ok<T>(value: T): RpcResponse<T> {
+  return { ok: true, value };
+}
+
+function fail(code: string, message: string, details?: unknown): RpcResponse {
+  return { ok: false, error: { code, message, ...(details === undefined ? {} : { details }) } };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function str(value: unknown, max = 500): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed === '') return undefined;
+  return trimmed.slice(0, max);
+}
+
+function num(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function describeError(error: unknown): RpcResponse {
+  if (error instanceof ProviderError) {
+    return fail(`provider/${error.kind}`, error.message, { providerId: error.providerId, status: error.status, details: error.details });
+  }
+  const code = typeof (error as any)?.code === 'string' ? String((error as any).code) : 'lore-lens/internal';
+  return fail(code, error instanceof Error ? error.message : String(error));
+}
+
+export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknown, signal?: AbortSignal): Promise<RpcResponse> {
+  const params = isRecord(rawParams) ? rawParams : {};
+  const { store, registry, engine, ctx } = deps;
+  try {
+    switch (method) {
+      case 'bootstrap': {
+        const cache = await store.cacheStats();
+        const lists = new Set<string>(store.getSettings().watchedLists);
+        const listCounts: Record<string, number> = {};
+        for (const summary of store.allSummaries()) {
+          if (!summary.list) continue;
+          lists.add(summary.list);
+          const key = summary.list.toLowerCase();
+          listCounts[key] = (listCounts[key] ?? 0) + 1;
+        }
+        const entries = engine.catalog.cached().entries;
+        const available = new Set(entries.map((e) => e.name));
+        const catalogExtra = [...lists]
+          .filter(list => !available.has(list))
+          .map(name => ({ name, description: '' }));
+        const bootstrap: BootstrapData = {
+          settings: store.getSettings(),
+          flags: store.getFlags(),
+          views: store.listViews(),
+          ui: store.getUi(),
+          providers: registry.statuses(),
+          cache,
+          sync: engine.status(),
+          knownLists: [
+            ...entries.map(item => item.name),
+            ...catalogExtra.map(item => item.name),
+          ],
+          listCatalog: [...entries, ...catalogExtra],
+          listCounts,
+        };
+        return ok(bootstrap);
+      }
+      case 'catalog.get': {
+        return ok(await engine.catalog.load(params.refresh === true));
+      }
+      case 'knownLists': {
+        return ok((await engine.catalog.load()).entries);
+      }
+      case 'sync.run': {
+        const lists = Array.isArray(params.lists)
+          ? params.lists.filter((item): item is string => typeof item === 'string')
+          : undefined;
+        const result = await engine.syncNow({ lists, signal });
+        return ok(result);
+      }
+      case 'sync.status': {
+        return ok(engine.status());
+      }
+      case 'sync.older': {
+        const lists = Array.isArray(params.lists)
+          ? params.lists.filter((item): item is string => typeof item === 'string')
+          : undefined;
+        const result = await engine.extendOlder({ lists, signal, maxFetches: typeof params.maxFetches === 'number' ? params.maxFetches : 2 });
+        return ok(result);
+      }
+      case 'sync.applyNew': {
+        const applied = store.applyPendingNew();
+        return ok({ applied, status: engine.status() });
+      }
+      case 'list.query': {
+        const mode = typeof params.mode === 'string' && (params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch') ? params.mode : undefined;
+        const readFilter = params.readFilter === 'all' || params.readFilter === 'patch' || params.readFilter === 'favorite'
+          ? params.readFilter
+          : undefined;
+        const request: import('../shared/types.js').ListQueryRequest = {
+          ...(mode === undefined ? {} : { mode }),
+          query: str(params.query, 4000) ?? '',
+          ...(str(params.list, 160) === undefined ? {} : { list: str(params.list, 160)! }),
+          ...(readFilter === undefined ? {} : { readFilter }),
+          cursor: typeof params.cursor === 'string' ? params.cursor : null,
+          ...(typeof params.limit === 'number' ? { limit: params.limit } : {}),
+          includeNew: params.includeNew === true,
+          loadOlder: params.loadOlder === true,
+          ...(typeof params.savedViewId === 'string' ? { savedViewId: params.savedViewId } : {}),
+        };
+        const result = await engine.listQuery(request,signal);
+        return ok((params.projection === 'headers' || params.projection === 'reader-v2' || params.projection === 'reader-v3') ? inboxPage(result) : result);
+      }
+      case 'mail.get': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const fetch = params.fetch !== false;
+        const result = await engine.ensureMail(id, { fetch, signal });
+        let threadUpdated = false;
+        if (params.fetchThread === true && result.summary !== undefined) {
+          const threadResult = await engine.ensureThread(result.summary.id, { fetchRemote: true, signal });
+          threadUpdated = threadResult.fetchedRemote;
+          void threadUpdated;
+        }
+        const mailResult: MailGetResult = mailGetResultFromEngine(result, store);
+        return ok(mailResult);
+      }
+      case 'thread.load': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const result = await engine.ensureThread(id, { fetchRemote: params.fetchRemote !== false, signal });
+        return ok({
+          thread: result.thread,
+          ...(result.error === undefined ? {} : { error: result.error }),
+          fetchedRemote: result.fetchedRemote,
+        });
+      }
+      case 'raw.get': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const summary = store.getSummary(id);
+        const parsed = await store.getParsedMail(id);
+        const raw = await store.getRawMail(id);
+        if (raw !== undefined) {
+          const result: RawMailResult = {
+            id,
+            raw: raw.toString('utf8'),
+            available: true,
+            ...(parsed?.mime ? { mime: parsed.mime } : {}),
+            ...(parsed?.rawHeaders ? { headers: parsed.rawHeaders } : {}),
+            ...(summary?.source ? { source: summary.source } : {}),
+          };
+          return ok(result);
+        }
+        const result: RawMailResult = {
+          id,
+          raw: '',
+          available: false,
+          archiveNote: parsed !== undefined
+            ? 'The data source did not provide the full raw RFC 5322 message for this mail; only parsed archive text is available locally.'
+            : 'The full raw message is not cached locally. Open the mail online to cache its raw message, or the data source may only expose archive metadata.',
+          ...(parsed?.rawHeaders ? { headers: parsed.rawHeaders } : {}),
+          ...(parsed?.mime ? { mime: parsed.mime } : {}),
+          ...(summary?.source ? { source: summary.source } : {}),
+        };
+        return ok(result);
+      }
+      case 'flags.set': {
+        const kind = params.kind;
+        const value = params.value !== false;
+        if (kind !== 'favorite') return fail('lore-lens/INVALID_INPUT', 'kind must be favorite');
+        const ids: string[] = [];
+        if (Array.isArray(params.ids)) {
+          for (const item of params.ids) if (typeof item === 'string' && item.trim() !== '') ids.push(item.trim());
+        }
+        const single = str(params.id, 500);
+        if (single !== undefined) ids.push(single);
+        if (ids.length === 0) return fail('lore-lens/INVALID_INPUT', 'id or ids is required');
+        for (const id of ids) store.setFavorite(id, value);
+        return ok({ flags: store.getFlags(), ids });
+      }
+      case 'views.list': {
+        return ok(store.listViews());
+      }
+      case 'views.save': {
+        const name = str(params.name, 100);
+        const query = typeof params.query === 'string' ? params.query.trim().slice(0,4000) : undefined;
+        if (name === undefined || query === undefined) return fail('lore-lens/INVALID_INPUT', 'name and query are required');
+        const mode = params.mode === 'topic' || params.mode === 'mail' || params.mode === 'patch' ? params.mode : undefined;
+        const view = store.saveView({
+          ...(typeof params.id === 'string' && params.id.trim() !== '' ? { id: params.id.trim() } : {}),
+          name,
+          scope: typeof params.scope === 'string' ? params.scope.slice(0,120) : undefined,
+          readFilter: ['all','favorite','patch'].includes(String(params.readFilter)) ? params.readFilter as import('../shared/types.js').UiPrefs['readFilter'] : undefined,
+          query,
+          ...(mode === undefined ? {} : { mode }),
+        });
+        return ok({ view, views: store.listViews() });
+      }
+      case 'views.remove': {
+        const id = str(params.id, 120);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const removed = store.removeView(id);
+        return ok({ removed, views: store.listViews() });
+      }
+      case 'ui.get': {
+        return ok(store.getUi());
+      }
+      case 'ui.save': {
+        return ok(store.updateUi(params));
+      }
+      case 'settings.get': {
+        return ok(store.getSettings());
+      }
+      case 'settings.update': {
+        const settings = store.updateSettings(params.settings ?? params);
+        registry.update(settings);
+        return ok({ settings, providers: registry.statuses() });
+      }
+      case 'providers.list': {
+        return ok(registry.statuses());
+      }
+      case 'providers.probe': {
+        const providerId = params.providerId;
+        if (providerId !== 'lore-http' && providerId !== 'lore-nntp') {
+          return fail('lore-lens/INVALID_INPUT', 'providerId must be lore-http or lore-nntp');
+        }
+        if (isRecord(params.config)) {
+          // Probe a draft configuration without persisting it.
+          const current = store.getSettings();
+          const candidate = sanitizeSettingsInput({
+            ...current,
+            ...(params.config as Record<string, unknown>),
+            http: { ...current.http, ...(isRecord((params.config as any).http) ? (params.config as any).http : {}) },
+            nntp: { ...current.nntp, ...(isRecord((params.config as any).nntp) ? (params.config as any).nntp : {}) },
+          }, current);
+          let probe;
+          if (providerId === 'lore-http') {
+            const { LoreHttpProvider } = await import('./providers/lore-http.js');
+            const provider = new LoreHttpProvider({
+              baseUrl: candidate.http.baseUrl,
+              userAgent: candidate.http.userAgent,
+              timeoutMs: candidate.http.timeoutMs,
+              minIntervalMs: candidate.http.minIntervalMs,
+              defaultList: candidate.watchedLists[0] ?? 'linux-block',
+            });
+            try { probe = await provider.probe(signal); } finally { provider.dispose(); }
+          } else {
+            const { LoreNntpProvider } = await import('./providers/lore-nntp.js');
+            const provider = new LoreNntpProvider({
+              host: candidate.nntp.host,
+              port: candidate.nntp.port,
+              tls: candidate.nntp.tls,
+              timeoutMs: candidate.nntp.timeoutMs,
+              minIntervalMs: candidate.nntp.minIntervalMs,
+            });
+            try { probe = await provider.probe(signal); } finally { provider.dispose(); }
+          }
+          return ok({ probe, providers: registry.statuses() });
+        }
+        const probe = await registry.probe(providerId, signal);
+        return ok({ probe, providers: registry.statuses() });
+      }
+      case 'models.list': {
+        const result = await listAvailableModels(ctx);
+        const settings = store.getSettings();
+        return ok({
+          ...result,
+          ...(settings.aiProvider && settings.aiModel ? { configured: { provider: settings.aiProvider, model: settings.aiModel } } : {}),
+        });
+      }
+      case 'search.remote': {
+        const query = str(params.query, 4000);
+        if (query === undefined) return fail('lore-lens/INVALID_INPUT', 'query is required');
+        const lists = Array.isArray(params.lists)
+          ? params.lists.filter((item): item is string => typeof item === 'string')
+          : undefined;
+        const result = await engine.remoteSearch({
+          query,
+          ...(lists === undefined ? {} : { lists }),
+          ...(num(params.offset) === undefined ? {} : { offset: num(params.offset) }),
+          ...(num(params.limit) === undefined ? {} : { limit: num(params.limit) }),
+          signal,
+        });
+        return ok(result);
+      }
+      case 'cache.stats': {
+        return ok(await store.cacheStats());
+      }
+      case 'cache.clear': {
+        const scope = params.scope;
+        if (scope !== 'all' && scope !== 'mails' && scope !== 'ai') {
+          return fail('lore-lens/INVALID_INPUT', 'scope must be all, mails or ai');
+        }
+        await store.clearCache(scope);
+        return ok({ scope, cache: await store.cacheStats(), sync: engine.status() });
+      }
+      case 'mail.series': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        return ok({ seriesParts: store.seriesPartsFor(id), revisions: store.revisionsFor(id) ?? null });
+      }
+      case 'flags.resolve': {
+        const ids = Array.isArray(params.ids) ? params.ids.filter((item): item is string => typeof item === 'string') : [];
+        const result: Record<string, { favorite: boolean; cached: boolean }> = {};
+        for (const id of ids) {
+          const key = normalizeMsgIdKey(id);
+          result[id] = {
+            favorite: store.isFavorite(key),
+            cached: store.getSummary(key) !== undefined,
+          };
+        }
+        return ok(result);
+      }
+      default:
+        return fail('lore-lens/UNKNOWN_METHOD', `Unknown method: ${method}`);
+    }
+  } catch (error) {
+    if (isAbortLike(error)) return fail('lore-lens/aborted', 'Request aborted');
+    return describeError(error);
+  }
+}

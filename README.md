@@ -1,0 +1,44 @@
+# 内核透镜 · Lore Lens
+
+一个 DeepSeek Harness（DSH）插件：在左侧栏打开「内核透镜」，浏览 Linux 上游邮件列表、讨论串、补丁系列和代码差异。
+
+## 功能
+
+- **本地优先的邮件阅读器**：订阅 [lore.kernel.org](https://lore.kernel.org) 归档，邮件缓存在本地；支持列表/讨论两种浏览方式、紧凑与详细密度切换，以及 J/K、方向键和 Enter 键盘操作。
+- **搜索、筛选与视图**：本地搜索、远程归档搜索、按作者/时间/类型筛选和高级表达式；可保存自己的视图。
+- **补丁与版本**：阅读补丁系列和作者修订说明，对比不同版本；支持单列/双列 Diff、自动换行、改动块导航、补丁导出和 EML 导出。
+- **讨论与引用**：按讨论串阅读回复，展开评审中引用的代码；支持收藏、补全讨论串和跳转到对应 Lore 原信。
+- **AI 解读**：复用 DSH 模型生成摘要、解释补丁影响、翻译正文和讨论、回答追问，并支持按时间范围查找关联邮件。可跳到引用原文核对。
+
+## 安装
+
+在 DSH 的「插件」页面点击「添加插件」，填入：
+
+```text
+https://github.com/KawaiiHachimi/dsh-lore-lens
+```
+
+也可以在本地选择本仓库目录安装（已包含构建好的 `dist/`），启用后刷新页面即可。
+
+插件包名为 `dsh-lore-lens`，默认数据目录为 `~/.dsh/lore-lens`。
+
+界面入口位于左侧栏「内核透镜 / Lore Lens」。
+
+## 开发
+
+```bash
+npm ci
+npm run build
+npm run check
+npm test
+```
+
+修改 Host 代码后需要重新加载插件；修改 Client 代码并重新构建后刷新页面。数据默认保存在本地，可通过插件配置 `dataDir` 修改目录。
+
+## 许可与致谢
+
+MIT License
+
+界面图标来自 [Solar](https://icon-sets.iconify.design/solar/)（CC BY 4.0）。
+
+[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)

@@ -1,0 +1,53 @@
+{
+  "name": "dsh-lore-lens",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Lore Lens · 内核透镜，一款用于阅读 Linux 上游讨论、补丁与版本的 DSH 邮件阅读器。",
+  "type": "module",
+  "main": "dist/host/index.js",
+  "exports": {
+    ".": "./dist/host/index.js",
+    "./client": "./dist/client/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "locale/*.json",
+    "docs",
+    "cordis.patch.yml",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/build-client.mjs",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "engines": {
+    "dsh": "^0.2.3-alpha.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "18.3.12",
+    "diff": "^8.0.4",
+    "esbuild": "0.28.2",
+    "react": "18.3.1",
+    "typescript": "^5.9.2"
+  },
+  "license": "MIT"
+}
