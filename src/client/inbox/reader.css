@@ -2322,6 +2322,39 @@
   white-space: pre;
   overflow-wrap: normal;
 }
+.kp-split-wrap {
+  position: relative;
+}
+.kp-split-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  margin-left: -4.5px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.kp-split-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 1px;
+  background: transparent;
+}
+.kp-split-handle:hover::after,
+.kp-split-handle:focus-visible::after {
+  left: 3.5px;
+  width: 2px;
+  background: var(--accent);
+}
+@container kp-diff (max-width: 520px) {
+  .kp-split-handle {
+    display: none;
+  }
+}
 .kp-change-toolbar .kp-wrap-control[aria-pressed='true'] {
   background: var(--soft);
   border-color: var(--accent);

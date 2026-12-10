@@ -31,20 +31,28 @@ function pairChanges(lines: DiffLine[]) {
 function SplitHunk({
   lines,
   wrap,
+  split,
+  onSplit,
+  onEnsureWrap,
   t,
   onCopyLine,
 }: {
   lines: DiffLine[];
   wrap: boolean;
+  split: number;
+  onSplit: (value: number) => void;
+  onEnsureWrap: () => void;
   t: Translate;
   onCopyLine: (line?: DiffLine) => void;
 }) {
   const pairs = useMemo(() => pairChanges(lines), [lines]);
+  const drag = useRef<{ id: number; rect: DOMRect }>();
   return (
+    <div className="kp-split-wrap">
     <table className="kp-paired-table" data-wrap={wrap}>
       <colgroup>
-        <col />
-        <col />
+        <col style={wrap ? { width: `${split}%` } : undefined} />
+        <col style={wrap ? { width: `${100 - split}%` } : undefined} />
       </colgroup>
       <thead>
         <tr>
@@ -81,6 +89,49 @@ function SplitHunk({
         ))}
       </tbody>
     </table>
+    <div
+      className="kp-split-handle"
+      role="separator"
+      tabIndex={0}
+      aria-orientation="vertical"
+      aria-label={t('调整左右分栏宽度', 'Resize diff columns')}
+      title={t('拖动调整左右宽度（自动开启换行）', 'Drag to resize columns (enables wrapping)')}
+      aria-valuemin={20}
+      aria-valuemax={80}
+      aria-valuenow={Math.round(split)}
+      style={{ left: `${wrap ? split : 50}%` }}
+      onPointerDown={(e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        if (!wrap) onEnsureWrap();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const rect = e.currentTarget.parentElement?.getBoundingClientRect();
+        if (rect) drag.current = { id: e.pointerId, rect };
+      }}
+      onPointerMove={(e) => {
+        const current = drag.current;
+        if (!current || current.id !== e.pointerId) return;
+        const percent = ((e.clientX - current.rect.left) / current.rect.width) * 100;
+        onSplit(Math.min(80, Math.max(20, percent)));
+      }}
+      onPointerUp={(e) => {
+        if (drag.current?.id === e.pointerId) drag.current = undefined;
+      }}
+      onDoubleClick={() => onSplit(50)}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 8 : 2;
+        let next: number;
+        if (e.key === 'Home') next = 20;
+        else if (e.key === 'End') next = 80;
+        else if (e.key === 'ArrowLeft') next = split - step;
+        else if (e.key === 'ArrowRight') next = split + step;
+        else return;
+        e.preventDefault();
+        if (!wrap) onEnsureWrap();
+        onSplit(Math.min(80, Math.max(20, next)));
+      }}
+    />
+    </div>
   );
 }
 
@@ -107,6 +158,10 @@ export function Changes({
   const layoutAction = mode === 'split' ? t('切换为单列差异', 'Switch to unified diff') : t('切换为双列对照', 'Switch to side-by-side diff');
   const [nav, setNav] = useState(files.length > 1 && !lineJump);
   const [wrap, setWrap] = useState(() => readLocal('diff-wrap', false));
+  const [split, setSplit] = useState(() => {
+    const saved = Number(readLocal('diff-split', 50));
+    return Number.isFinite(saved) ? Math.min(80, Math.max(20, saved)) : 50;
+  });
   const positions = useRef(readLocal<Record<string, number>>('diff-scroll/' + mail.id, {}));
   const workspace = useRef<HTMLDivElement>(null);
   const navToggle = useRef<HTMLButtonElement>(null);
@@ -153,6 +208,10 @@ export function Changes({
     setBudget(700);
     setHunk(0);
   }, [file?.path]);
+  useEffect(() => {
+    const timer = setTimeout(() => writeLocal('diff-split', split), 150);
+    return () => clearTimeout(timer);
+  }, [split]);
   useEffect(() => {
     if (!lineJump || file?.path !== lineJump.path) return;
     const index = file.hunks.findIndex(
@@ -342,7 +401,18 @@ export function Changes({
                 </DisclosureTitle>
                 <div className="kp-code-scroll">
                   {mode === 'split' ? (
-                    <SplitHunk lines={lines} wrap={wrap} t={t} onCopyLine={copyLine} />
+                    <SplitHunk
+                      lines={lines}
+                      wrap={wrap}
+                      split={split}
+                      onSplit={setSplit}
+                      onEnsureWrap={() => {
+                        setWrap(true);
+                        writeLocal('diff-wrap', true);
+                      }}
+                      t={t}
+                      onCopyLine={copyLine}
+                    />
                   ) : (
                     <table>
                       <tbody>
