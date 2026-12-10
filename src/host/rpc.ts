@@ -155,6 +155,13 @@ export async function handleRpc(deps: RpcDeps, method: string, rawParams: unknow
           fetchedRemote: result.fetchedRemote,
         });
       }
+      case 'series.review': {
+        const id = str(params.id, 500);
+        if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');
+        const result = await engine.seriesReview(id, { fetchMissing: params.fetch === true, signal });
+        if (result === undefined) return fail('lore-lens/not-found', 'Mail not found');
+        return ok(result);
+      }
       case 'raw.get': {
         const id = str(params.id, 500);
         if (id === undefined) return fail('lore-lens/INVALID_INPUT', 'id is required');

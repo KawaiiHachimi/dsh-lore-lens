@@ -220,6 +220,35 @@ export interface RevisionsView {
   confidence: 'high' | 'medium';
 }
 
+export interface SeriesReviewPart {
+  id: string;
+  subject: string;
+  baseSubject: string;
+  isCover: boolean;
+  isPatch: boolean;
+  patchIndex?: number;
+  patchTotal?: number;
+  patchVersion?: number;
+  author: string;
+  authorEmail: string;
+  date: number;
+  fetched: boolean;
+  reviewedBy: string[];
+  ackedBy: string[];
+  testedBy: string[];
+  signedOffBy: string[];
+  replyCount: number;
+}
+
+export interface SeriesReviewResult {
+  seriesKey?: string;
+  baseSubject: string;
+  version?: number;
+  parts: SeriesReviewPart[];
+  missing: number;
+  errors?: string[];
+}
+
 export interface SeriesActivity {
   revision?: { id: string; title: string; version: number; compareFrom: string };
   reply?: { id: string; title: string; author: string; excerpt?: string };

@@ -15,6 +15,8 @@ import type {
   SyncStatus,
   ThreadView,
   TopicItem,
+  SeriesReviewPart,
+  SeriesReviewResult,
 } from '../../shared/types.js';
 import { LoreCatalog } from '../catalog.js';
 import type { Store } from '../store.js';
@@ -31,6 +33,20 @@ export interface EngineOptions {
 
 const ACTIVE_STATES = ['patch', 'rfc', 'pull'] as const;
 void ACTIVE_STATES;
+
+function reviewLists(trailers: Record<string, string[]> | undefined): Pick<SeriesReviewPart, 'reviewedBy' | 'ackedBy' | 'testedBy' | 'signedOffBy'> {
+  const source = trailers ?? {};
+  const values = (name: string): string[] => {
+    const key = Object.keys(source).find((candidate) => candidate.toLowerCase() === name);
+    return key === undefined ? [] : [...source[key]];
+  };
+  return {
+    reviewedBy: values('reviewed-by'),
+    ackedBy: values('acked-by'),
+    testedBy: values('tested-by'),
+    signedOffBy: values('signed-off-by'),
+  };
+}
 
 function encodeCursor(date: number, key: string): string {
   return Buffer.from(JSON.stringify({ d: date, k: key }), 'utf8').toString('base64url');
@@ -589,6 +605,59 @@ export class SyncEngine {
         errorKind: error instanceof ProviderError ? error.kind : 'unknown',
       };
     }
+  }
+
+  async seriesReview(
+    id: string,
+    options: { fetchMissing?: boolean; signal?: AbortSignal } = {},
+  ): Promise<SeriesReviewResult | undefined> {
+    const summary = this.store.getSummary(id);
+    if (summary === undefined) return undefined;
+    const seriesParts = this.store.seriesPartsFor(id);
+    const summaries = seriesParts.length > 0 ? seriesParts : [summary];
+    const parts: SeriesReviewPart[] = [];
+    const errors: string[] = [];
+    let missing = 0;
+    for (const part of summaries) {
+      if (options.signal?.aborted) {
+        const error = new Error('Request aborted');
+        error.name = 'AbortError';
+        throw error;
+      }
+      let parsed = await this.store.getParsedMail(part.id);
+      if (parsed === undefined && options.fetchMissing) {
+        const fetched = await this.ensureMail(part.id, { fetch: true, signal: options.signal });
+        parsed = fetched.mail;
+        if (fetched.error !== undefined) errors.push(`${part.id}: ${fetched.error}`);
+      }
+      if (parsed === undefined) missing += 1;
+      const reviews = reviewLists(parsed?.patch?.trailers);
+      parts.push({
+        id: part.id,
+        subject: part.subject,
+        baseSubject: part.baseSubject,
+        isCover: part.isCover,
+        isPatch: part.isPatch,
+        ...(part.patchIndex === undefined ? {} : { patchIndex: part.patchIndex }),
+        ...(part.patchTotal === undefined ? {} : { patchTotal: part.patchTotal }),
+        ...(part.patchVersion === undefined ? {} : { patchVersion: part.patchVersion }),
+        author: part.fromName || part.fromEmail,
+        authorEmail: part.fromEmail,
+        date: part.date,
+        fetched: parsed !== undefined || part.fetched === true,
+        ...reviews,
+        replyCount: this.store.replyCount(part.id),
+      });
+    }
+    const cover = parts.find((part) => part.isCover);
+    return {
+      ...(summary.seriesKey ? { seriesKey: summary.seriesKey } : {}),
+      baseSubject: cover?.baseSubject || summary.baseSubject || summary.subject,
+      ...(summary.patchVersion === undefined ? {} : { version: summary.patchVersion }),
+      parts,
+      missing,
+      ...(errors.length > 0 ? { errors } : {}),
+    };
   }
 
   async ensureThread(id: string, options: { fetchRemote?: boolean; signal?: AbortSignal } = {}): Promise<{ thread?: ThreadView; error?: string; fetchedRemote: boolean }> {

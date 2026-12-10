@@ -1,10 +1,11 @@
-import { Fragment, useMemo, useState } from 'react';
-import type { ParsedMail, MailSummary } from '../../shared/types.js';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import type { ParsedMail, MailSummary, SeriesReviewResult } from '../../shared/types.js';
 import type { Translate } from '../i18n.js';
+import { rpc } from '../api.js';
 import { sanitizeMailHtml } from '../sanitize.js';
 import type { ReviewMatch } from './review-links.js';
 import { letterBlocks } from './letter-blocks.js';
-import { DisclosureAction, DisclosureTitle, Reveal, Icon } from './ui.js';
+import { DisclosureAction, DisclosureTitle, Reveal, Icon, message } from './ui.js';
 
 function linkedText(text: string) {
   return text.split(/(https?:\/\/[^\s<>"\]]+)/g).map((part, i) => {
@@ -141,9 +142,54 @@ export function LetterAttachments({
 }) {
   const [all, setAll] = useState(false);
   const [allFiles, setAllFiles] = useState(false);
+  const [review, setReview] = useState<SeriesReviewResult>();
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState('');
   const index = parts.findIndex((p) => p.id === mail.id);
   const files = mail.patch.files;
   const maxSize = Math.max(1, ...files.map((f) => f.additions + f.deletions));
+  useEffect(() => {
+    if (parts.length <= 1) return;
+    const abort = new AbortController();
+    setReviewBusy(true);
+    setReviewError('');
+    rpc<SeriesReviewResult>('series.review', { id: mail.id }, abort.signal)
+      .then((result) => {
+        if (!abort.signal.aborted) setReview(result);
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted) setReviewError(message(e, t));
+      })
+      .finally(() => {
+        if (!abort.signal.aborted) setReviewBusy(false);
+      });
+    return () => abort.abort();
+  }, [mail.id, parts.length, t]);
+  async function loadMissingReviews() {
+    setReviewBusy(true);
+    setReviewError('');
+    try {
+      setReview(await rpc<SeriesReviewResult>('series.review', { id: mail.id, fetch: true }));
+    } catch (e) {
+      setReviewError(message(e, t));
+    } finally {
+      setReviewBusy(false);
+    }
+  }
+  const reviewByPart = new Map((review?.parts ?? []).map((part) => [part.id, part]));
+  const reviewTargets = parts.filter((part) => !part.isCover);
+  const trackedParts = reviewTargets.length > 0 ? reviewTargets : parts;
+  const reviewCount = (key: 'reviewedBy' | 'ackedBy' | 'testedBy') =>
+    trackedParts.filter((part) => (reviewByPart.get(part.id)?.[key].length ?? 0) > 0).length;
+  const tagsTitle = (partId: string) => {
+    const info = reviewByPart.get(partId);
+    if (info === undefined) return '';
+    return [
+      info.reviewedBy.length > 0 ? `Reviewed-by: ${info.reviewedBy.join(', ')}` : '',
+      info.ackedBy.length > 0 ? `Acked-by: ${info.ackedBy.join(', ')}` : '',
+      info.testedBy.length > 0 ? `Tested-by: ${info.testedBy.join(', ')}` : '',
+    ].filter(Boolean).join('\n');
+  };
   return (
     <>
       {parts.length > 1 && (
@@ -167,6 +213,38 @@ export function LetterAttachments({
               );
             })}
           </div>
+          <div className="kp-series-review" role="status">
+            {review ? (
+              <>
+                <span className="kp-review-chip" data-kind="reviewed">
+                  {t('已评审', 'Reviewed')} {reviewCount('reviewedBy')}/{trackedParts.length}
+                </span>
+                <span className="kp-review-chip" data-kind="acked">
+                  {t('已确认', 'Acked')} {reviewCount('ackedBy')}/{trackedParts.length}
+                </span>
+                <span className="kp-review-chip" data-kind="tested">
+                  {t('已测试', 'Tested')} {reviewCount('testedBy')}/{trackedParts.length}
+                </span>
+                {review.missing > 0 && (
+                  <button
+                    type="button"
+                    className="kp-review-load"
+                    disabled={reviewBusy}
+                    onClick={() => void loadMissingReviews()}
+                  >
+                    {reviewBusy
+                      ? t('加载中…', 'Loading…')
+                      : t(`加载缺失评审（${review.missing}）`, `Load missing (${review.missing})`)}
+                  </button>
+                )}
+                {reviewError && <span role="alert">{reviewError}</span>}
+              </>
+            ) : reviewBusy ? (
+              <span>{t('正在读取评审状态…', 'Reading review status…')}</span>
+            ) : reviewError ? (
+              <span role="alert">{reviewError}</span>
+            ) : null}
+          </div>
           {parts.map((part, i) => (
             <Reveal
               key={part.id}
@@ -175,6 +253,19 @@ export function LetterAttachments({
               <button disabled={part.id === mail.id} onClick={() => select(part)}>
                 <code>{part.isCover ? '00' : String(part.patchIndex ?? '–').padStart(2, '0')}</code>
                 <span>{part.baseSubject}</span>
+                {reviewByPart.get(part.id) && (
+                  <span className="kp-review-tags" title={tagsTitle(part.id)}>
+                    {(reviewByPart.get(part.id)?.reviewedBy.length ?? 0) > 0 && (
+                      <span data-kind="reviewed">R{reviewByPart.get(part.id)!.reviewedBy.length}</span>
+                    )}
+                    {(reviewByPart.get(part.id)?.ackedBy.length ?? 0) > 0 && (
+                      <span data-kind="acked">A{reviewByPart.get(part.id)!.ackedBy.length}</span>
+                    )}
+                    {(reviewByPart.get(part.id)?.testedBy.length ?? 0) > 0 && (
+                      <span data-kind="tested">T{reviewByPart.get(part.id)!.testedBy.length}</span>
+                    )}
+                  </span>
+                )}
                 <Icon name="right" size={12} />
               </button>
             </Reveal>

@@ -1828,6 +1828,65 @@
   font-size: 11px;
   color: var(--muted);
 }
+.kp-series-review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.kp-review-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--tint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.kp-review-chip[data-kind='reviewed'] {
+  color: #3c6850;
+}
+.kp-review-chip[data-kind='acked'] {
+  color: #335e9a;
+}
+.kp-review-chip[data-kind='tested'] {
+  color: #875715;
+}
+.kp-series-review .kp-review-load {
+  width: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+}
+.kp-attachment button > span.kp-review-tags {
+  flex: none;
+  display: inline-flex;
+  gap: 3px;
+  overflow: visible;
+}
+.kp-review-tags > span {
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.kp-review-tags > span[data-kind='reviewed'] {
+  color: #3c6850;
+}
+.kp-review-tags > span[data-kind='acked'] {
+  color: #335e9a;
+}
+.kp-review-tags > span[data-kind='tested'] {
+  color: #875715;
+}
 .kp-source-status {
   list-style: none;
   padding: 0;
