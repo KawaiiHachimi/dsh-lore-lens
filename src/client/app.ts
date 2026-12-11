@@ -92,7 +92,7 @@ export function createPlugin() {
       ctx.slots.inject('sidebar.right.pane.tab', () =>
         ctx.slots.register(
           { name: 'sidebar.right.pane.tab', key: rightTabId },
-          () => createElement(KernelPost, { useLocale: locale.useLocale }),
+          () => createElement(KernelPost, { useLocale: locale.useLocale, compact: true }),
         ),
       );
       ctx.slots.inject('sidebar.right.pane.tab.title', () =>

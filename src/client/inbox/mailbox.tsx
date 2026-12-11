@@ -30,6 +30,7 @@ import styles from './reader.css';
 
 interface Props {
   useLocale: (value?: 'auto' | 'zh' | 'en') => { t: Translate; locale: 'zh' | 'en' };
+  compact?: boolean;
 }
 export type Mailbox = ReturnType<typeof useMailbox>;
 
@@ -51,7 +52,7 @@ export function KernelPost(props: Props) {
     return () => abort.abort();
   }, [retry]);
   return (
-    <div className="kp">
+    <div className="kp" data-compact={props.compact ? 'true' : undefined}>
       <style>{styles}</style>
       {boot ? (
         <Workspace boot={boot} {...props} />

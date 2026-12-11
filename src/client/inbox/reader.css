@@ -69,6 +69,10 @@
   position: relative;
   padding-top: max(14px, var(--dsh-frame-top-clearance, 0px));
 }
+.kp[data-compact='true'] .kp-space,
+.kp[data-compact='true'] .kp-boot {
+  padding-top: 0;
+}
 .kp-bar {
   display: flex;
   align-items: center;
