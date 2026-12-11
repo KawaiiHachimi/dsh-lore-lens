@@ -450,6 +450,22 @@ export function Preferences({
                 {t('打开邮件后自动标记已读', 'Mark messages as read when opened')}
               </label>
             </div>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.hideBots}
+                onChange={(e) => update('hideBots', e.target.checked)}
+              />
+              {t('隐藏自动测试邮件', 'Hide automated reports')}
+            </label>
+            <label className="kp-check">
+              <input
+                type="checkbox"
+                checked={draft.loadRemoteImages}
+                onChange={(e) => update('loadRemoteImages', e.target.checked)}
+              />
+              {t('显示邮件里的远程图片', 'Load remote images in mail')}
+            </label>
             <div className="kp-settings-group">
               <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
               <label className="kp-check">
@@ -477,22 +493,6 @@ export function Preferences({
                 )}
               </p>
             </div>
-            <label className="kp-check">
-              <input
-                type="checkbox"
-                checked={draft.hideBots}
-                onChange={(e) => update('hideBots', e.target.checked)}
-              />
-              {t('隐藏自动测试邮件', 'Hide automated reports')}
-            </label>
-            <label className="kp-check">
-              <input
-                type="checkbox"
-                checked={draft.loadRemoteImages}
-                onChange={(e) => update('loadRemoteImages', e.target.checked)}
-              />
-              {t('显示邮件里的远程图片', 'Load remote images in mail')}
-            </label>
           </>
         )}
         {tab === 'network' && (
