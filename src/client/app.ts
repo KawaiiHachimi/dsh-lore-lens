@@ -21,9 +21,9 @@ export function createPlugin() {
       const icon = ({ size = 19 }: { size?: number } = {}) =>
         createElement(Icon, { name: 'post', size, viewBox: '2.8 2.8 18.4 18.4' });
       // The right sidebar prints larger glyphs; keep the box size but shrink the
-      // artwork to 60% so it visually matches neighbouring sidebar icons.
+      // artwork to 75% so it visually matches neighbouring sidebar icons.
       const rightIcon = ({ size = 19 }: { size?: number } = {}) =>
-        createElement(Icon, { name: 'post', size, viewBox: '-3.3333 -3.3333 30.6667 30.6667' });
+        createElement(Icon, { name: 'post', size, viewBox: '-0.2667 -0.2667 24.5333 24.5333' });
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'lore-lens' }, main));
 
       const dispose = (value: Disposer) => {
