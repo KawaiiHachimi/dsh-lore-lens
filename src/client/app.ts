@@ -9,7 +9,8 @@ export function createPlugin() {
     apply(ctx: any) {
       const locale = createLocaleBridge(ctx);
       const main = () => createElement(KernelPost, { useLocale: locale.useLocale });
-      const icon = ({ size = 19 }: { size?: number } = {}) => createElement(Icon, { name: 'post', size });
+      const icon = ({ size = 19 }: { size?: number } = {}) =>
+        createElement(Icon, { name: 'post', size, viewBox: '2.8 2.8 18.4 18.4' });
       ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'lore-lens' }, main));
       ctx.slots.inject('sidebar.panellist', () =>
         ctx.slots.register(

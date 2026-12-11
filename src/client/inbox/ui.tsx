@@ -5,14 +5,24 @@ import { ApiError } from '../api.js';
 import { solarIcons, type Glyph, type SolarIconShape } from './solar-icons.js';
 
 export type { Glyph };
-export function Icon({ name, size = 16, filled = false }: { name: Glyph; size?: number; filled?: boolean }) {
+export function Icon({
+  name,
+  size = 16,
+  filled = false,
+  viewBox = '0 0 24 24',
+}: {
+  name: Glyph;
+  size?: number;
+  filled?: boolean;
+  viewBox?: string;
+}) {
   const shapes: readonly SolarIconShape[] = solarIcons[name];
   return (
     <svg
       aria-hidden="true"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox={viewBox}
       fill={filled ? 'currentColor' : 'none'}
       stroke="currentColor"
       strokeWidth={1.5}
