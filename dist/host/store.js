@@ -201,6 +201,13 @@ export function sanitizeSettingsInput(input, current) {
         next.showLeftEntry = input.showLeftEntry;
     if (typeof input.showRightEntry === 'boolean')
         next.showRightEntry = input.showRightEntry;
+    if (!next.showLeftEntry && !next.showRightEntry) {
+        // Keep at least one entry so the plugin UI remains reachable.
+        if (base.showLeftEntry !== false)
+            next.showLeftEntry = true;
+        else
+            next.showRightEntry = true;
+    }
     if (input.locale === 'auto' || input.locale === 'zh' || input.locale === 'en')
         next.locale = input.locale;
     if (typeof input.aiProvider === 'string')
