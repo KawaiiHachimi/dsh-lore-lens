@@ -151,6 +151,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   gap: 4px;
   height: 26px;
   min-width: 26px;
@@ -160,49 +161,43 @@
 .kp-inbox-tools .kp-scopes .kp-scope-choice {
   padding: 0 6px;
 }
-.kp-inbox-tools .kp-new-inline {
+.kp-inbox-tools .kp-scopes .kp-text {
+  flex: none;
+}
+.kp-inbox-tools:has(+ .kp-pending-row) {
+  border-bottom: 0;
+}
+.kp-pending-row {
+  display: flex;
+  align-items: center;
+  padding: 1px 7px 4px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.kp-new-inline {
   white-space: nowrap;
 }
-@container kp-inbox (max-width: 390px) {
-  .kp-inbox-tools .kp-scopes .kp-scope-choice:not([aria-pressed='true']) {
-    width: 26px;
-    padding: 0;
-    gap: 0;
-  }
-  .kp-inbox-tools .kp-scopes .kp-scope-choice:not([aria-pressed='true']) .kp-scope-label {
-    display: none;
-  }
+.kp-scopes[data-density='selected'] .kp-scope-choice:not([aria-pressed='true']) {
+  width: 26px;
+  padding: 0;
+  gap: 0;
 }
-@container kp-inbox (max-width: 470px) {
-  .kp-inbox-tools .kp-view-label {
-    display: none;
-  }
+.kp-scopes[data-density='selected'] .kp-scope-choice:not([aria-pressed='true']) .kp-scope-label {
+  display: none;
 }
-@container kp-inbox (max-width: 440px) {
-  .kp-inbox-tools .kp-pending-label {
-    display: none;
-  }
+.kp-scopes[data-density='icons'] .kp-view-label,
+.kp-scopes[data-density='icons'] .kp-scope-label {
+  display: none;
 }
-@container kp-inbox (max-width: 300px) {
-  .kp-inbox-tools .kp-scopes .kp-scope-choice .kp-scope-label {
-    display: none;
-  }
-  .kp-inbox-tools {
-    gap: 4px;
-    padding-inline: 6px;
-  }
-  .kp-inbox-tools .kp-scopes {
-    gap: 2px;
-  }
-  .kp-inbox-tools .kp-scopes .kp-scope-choice,
-  .kp-inbox-tools .kp-scopes .kp-scope-choice[aria-pressed='true'] {
-    width: 26px;
-    padding: 0;
-    gap: 0;
-  }
-  .kp-inbox-tools .kp-new-inline {
-    padding-inline: 4px;
-  }
+.kp-scopes[data-density='icons'] .kp-scope-choice {
+  width: 26px;
+  padding: 0;
+  gap: 0;
+}
+.kp-scopes[data-density='icons'] .kp-text {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
 }
 .kp-scope {
   display: flex;

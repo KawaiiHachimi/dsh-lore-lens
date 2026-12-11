@@ -16,7 +16,7 @@ import { inboxDates } from '../../shared/mail-date.js';
 import { paneWidths, AI_MIN, INBOX_MIN } from '../../shared/pane-widths.js';
 import { PaneDivider } from './pane-divider.js';
 import { useEdgeScroll } from './use-edge-scroll.js';
-import { useMailbox } from './use-mailbox.js';
+import { useMailbox, saveUi } from './use-mailbox.js';
 import {
   filterQuery,
   splitFilter,
@@ -125,8 +125,18 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const workspace = useRef<HTMLElement>(null);
   const [width, setWidth] = useState<number>();
   const narrow = width === undefined ? undefined : width <= 730;
-  const [inboxWidth, setInboxWidth] = useState<number | undefined>(() => readLocal('inbox-width', undefined));
-  const [aiWidth, setAiWidth] = useState<number | undefined>(() => readLocal('ai-width', undefined));
+  const [inboxWidth, setInboxWidth] = useState<number | undefined>(() => {
+    const local = readLocal<number>('inbox-width', 0);
+    if (typeof local === 'number' && local > 0) return local;
+    const saved = boot.ui.inboxWidth;
+    return typeof saved === 'number' && saved > 0 ? saved : undefined;
+  });
+  const [aiWidth, setAiWidth] = useState<number | undefined>(() => {
+    const local = readLocal<number>('ai-width', 0);
+    if (typeof local === 'number' && local > 0) return local;
+    const saved = boot.ui.aiWidth;
+    return typeof saved === 'number' && saved > 0 ? saved : undefined;
+  });
   const [dragging, setDragging] = useState(false);
   const [aiFor, setAiFor] = useState<string>();
   const [readyId, setReadyId] = useState<string>();
@@ -166,6 +176,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const search = useRef<HTMLInputElement>(null);
   const [searchPanel, setSearchPanel] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const inboxTools = useRef<HTMLDivElement>(null);
+  const scopeNav = useRef<HTMLElement>(null);
   const catalogExtra = [
     ...new Set([
       ...box.settings.watchedLists,
@@ -216,11 +228,17 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const widths = paneWidths(width ?? 1000, collapsed, aiOpen, inboxWidth, aiWidth);
   function resizeInbox(value: number | undefined, commit: boolean) {
     setInboxWidth(value);
-    if (commit) writeLocal('inbox-width', value ?? null);
+    if (commit) {
+      writeLocal('inbox-width', value ?? 0);
+      saveUi({ inboxWidth: value ?? 0 });
+    }
   }
   function resizeAi(value: number | undefined, commit: boolean) {
     setAiWidth(value);
-    if (commit) writeLocal('ai-width', value ?? null);
+    if (commit) {
+      writeLocal('ai-width', value ?? 0);
+      saveUi({ aiWidth: value ?? 0 });
+    }
   }
   function enter(id: string, title?: string, seriesRow?: InboxRow) {
     const found = route.findIndex((entry) => entry.id === id);
@@ -441,6 +459,32 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     : hasSyncFailure
       ? t('同步失败 · 更多操作', 'Sync failed · More actions')
       : t('更多操作', 'More actions');
+  useLayoutEffect(() => {
+    const tools = inboxTools.current;
+    const nav = scopeNav.current;
+    if (!tools || !nav) return;
+    let frame = 0;
+    const fit = () => {
+      const candidates = ['full', 'selected', 'icons'] as const;
+      for (const density of candidates) {
+        nav.dataset.density = density;
+        if (nav.scrollWidth <= nav.clientWidth + 0.5) return;
+      }
+      nav.dataset.density = 'icons';
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(tools);
+    observer.observe(nav);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
   let day = '';
   return (
     <section
@@ -805,8 +849,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           className="kp-inbox"
           aria-label={t('邮件列表', 'Mail list')}
         >
-          <div className="kp-inbox-tools">
-            <nav className="kp-scopes" aria-label={t('浏览范围', 'Mail scope')}>
+          <div className="kp-inbox-tools" ref={inboxTools}>
+            <nav className="kp-scopes" ref={scopeNav} aria-label={t('浏览范围', 'Mail scope')}>
               {(
                 [
                   ['all', 'inbox', t('全部邮件', 'All mail')],
@@ -849,18 +893,6 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   <Icon name="down" size={12} />
                 </button>
               )}
-              <span className="kp-flex" />
-              {box.pending > 0 && (
-                <button
-                  className="kp-new-inline"
-                  data-tooltip={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
-                  aria-label={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
-                  onClick={() => void box.showNew()}
-                >
-                  <span aria-hidden="true">↑ {box.pending}</span>
-                  <span className="kp-pending-label">{t(' 封新邮件', ' new')}</span>
-                </button>
-              )}
             </nav>
             <Tool
               icon="check"
@@ -874,6 +906,13 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
               onClick={() => box.setCompact((compact) => !compact)}
             />
           </div>
+          {box.pending > 0 && (
+            <div className="kp-pending-row">
+              <button className="kp-new-inline" onClick={() => void box.showNew()}>
+                {t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
+              </button>
+            </div>
+          )}
           <Reveal open={savedOpen && box.views.length > 0}>
             <div className="kp-view-list">
               {box.views.map((v) => (

@@ -1,4 +1,4 @@
-export const INBOX_MIN = 240;
+export const INBOX_MIN = 220;
 export const AI_MIN = 240;
 const READER_MIN = 360;
 export function clampWidth(value, min, max) {

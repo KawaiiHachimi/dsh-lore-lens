@@ -586,6 +586,20 @@ export class Store {
       if (patch.listMode === 'topic' || patch.listMode === 'mail' || patch.listMode === 'patch') next.listMode = patch.listMode;
       if (patch.diffMode === 'unified' || patch.diffMode === 'split') next.diffMode = patch.diffMode;
       if (typeof patch.listWidth === 'number' && Number.isFinite(patch.listWidth)) next.listWidth = Math.min(720, Math.max(240, Math.round(patch.listWidth)));
+      if ('inboxWidth' in patch) {
+        if (typeof patch.inboxWidth === 'number' && Number.isFinite(patch.inboxWidth) && patch.inboxWidth > 0) {
+          next.inboxWidth = Math.min(520, Math.max(220, Math.round(patch.inboxWidth)));
+        } else {
+          delete next.inboxWidth;
+        }
+      }
+      if ('aiWidth' in patch) {
+        if (typeof patch.aiWidth === 'number' && Number.isFinite(patch.aiWidth) && patch.aiWidth > 0) {
+          next.aiWidth = Math.min(480, Math.max(240, Math.round(patch.aiWidth)));
+        } else {
+          delete next.aiWidth;
+        }
+      }
       if (typeof patch.compact === 'boolean') next.compact = patch.compact;
       if (typeof patch.listCollapsed === 'boolean') next.listCollapsed = patch.listCollapsed;
       if ('readerTab' in patch) next.readerTab = str(patch.readerTab, 40);

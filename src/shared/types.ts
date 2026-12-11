@@ -76,6 +76,8 @@ export interface UiPrefs {
   listMode?: ListMode;
   diffMode?: DiffMode;
   listWidth?: number;
+  inboxWidth?: number;
+  aiWidth?: number;
   listCollapsed?: boolean;
   readerTab?: string;
   aiDocked?: boolean;
