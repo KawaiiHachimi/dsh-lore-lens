@@ -642,7 +642,11 @@ export class SyncEngine {
     id: string,
     options: { fetchMissing?: boolean; signal?: AbortSignal } = {},
   ): Promise<SeriesReviewResult | undefined> {
-    const summary = this.store.getSummary(id);
+    const initial = this.store.getSummary(id);
+    if (initial !== undefined && options.fetchMissing) {
+      await this.ensureThread(id, { fetchRemote: true, ...(options.signal === undefined ? {} : { signal: options.signal }) }).catch(() => undefined);
+    }
+    const summary = this.store.getSummary(id) ?? initial;
     if (summary === undefined) return undefined;
     const seriesParts = this.store.seriesPartsFor(id);
     const summaries = seriesParts.length > 0 ? seriesParts : [summary];

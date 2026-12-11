@@ -183,6 +183,8 @@ export function Reader({
     if (active) onReady(data?.mail ? id : undefined);
   }, [active, onReady, id, data?.mail]);
   const threadRequest = useRef<AbortController>();
+  const seriesFetch = useRef<string>();
+  const [seriesBusy, setSeriesBusy] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
   const jumpTimer = useRef<ReturnType<typeof setTimeout>>();
   const jumpFrame = useRef<number>();
@@ -257,6 +259,42 @@ export function Reader({
     setTab('letter');
     scrollToSource(pending.line, pending.quote);
   }, [active, data?.mail, id]);
+  useEffect(() => {
+    const summary = data?.summary;
+    if (!summary) return;
+    const total = summary.patchTotal ?? 0;
+    if (total <= 1 && !summary.isCover) return;
+    if (total <= 1) return;
+    const parts = data?.seriesParts ?? [];
+    const present = new Set(parts.map((part) => part.patchIndex));
+    const expected = Array.from({ length: total }, (_, index) => index + 1);
+    const complete = expected.every((index) => present.has(index));
+    if (complete || seriesFetch.current === summary.id) return;
+    seriesFetch.current = summary.id;
+    const abort = new AbortController();
+    setSeriesBusy(true);
+    rpc<{ thread?: ThreadView }>('thread.load', { id: summary.id, fetchRemote: true }, abort.signal)
+      .then(async () => {
+        if (abort.signal.aborted) return;
+        const updated = await getMail({ id: summary.id, fetch: false }, abort.signal);
+        if (!abort.signal.aborted) {
+          setData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  seriesParts: updated.seriesParts ?? prev.seriesParts,
+                  thread: updated.thread ?? prev.thread,
+                }
+              : prev,
+          );
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!abort.signal.aborted) setSeriesBusy(false);
+      });
+    return () => abort.abort();
+  }, [data?.summary?.id, data?.seriesParts]);
   useLayoutEffect(() => {
     if (!data) return;
     if (tab === 'thread') setKeepDiscussion(true);
@@ -593,7 +631,15 @@ export function Reader({
                       t={t}
                       notify={notify}
                     />
-                    <LetterAttachments mail={mail} parts={parts} select={selectPart} showFile={showFile} t={t} />
+                    <LetterAttachments
+                      mail={mail}
+                      parts={parts}
+                      seriesBusy={seriesBusy}
+                      seriesTotal={summary?.patchTotal}
+                      select={selectPart}
+                      showFile={showFile}
+                      t={t}
+                    />
                   </>
                 ) : (
                   error ? (

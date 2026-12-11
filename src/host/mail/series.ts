@@ -111,9 +111,14 @@ export function resolveSeries(mails: MailSummary[]): SeriesResolution {
       const ancestor = byKey.get(ancestorKey);
       if (ancestor === undefined) continue;
       if (!ancestor.isPatch || !ancestor.isCover) continue;
-      if (ancestor.fromEmail.toLowerCase() !== author) continue;
-      if (mail.patchTotal !== undefined && ancestor.patchTotal !== undefined && mail.patchTotal !== ancestor.patchTotal) continue;
-      if (mail.patchVersion !== undefined && ancestor.patchVersion !== undefined && mail.patchVersion !== ancestor.patchVersion) continue;
+      // A reply chain to the cover letter is strong series evidence even when a
+      // co-developer posts a part or a subject carries a typo in x/y.
+      if (
+        mail.patchVersion !== undefined &&
+        ancestor.patchVersion !== undefined &&
+        mail.patchVersion !== ancestor.patchVersion
+      )
+        continue;
       return ancestor;
     }
     // Fallback: match by same author + total + index relation in inReplyTo Message-ID naming.
@@ -157,11 +162,12 @@ export function resolveSeries(mails: MailSummary[]): SeriesResolution {
     if (cover !== undefined && !cover.isCover) cover = undefined;
     if (cover !== undefined) {
       const coverKey = normalizeMsgIdKey(cover.id);
+      const coverAuthor = cover.fromEmail.toLowerCase();
       const baseTitle = seriesDisplayTitle(cover);
       const version = cover.patchVersion ?? mail.patchVersion;
       const total = cover.patchTotal ?? mail.patchTotal;
-      const groupKey = `series:${author}|${normalizeTitle(baseTitle)}|v${version ?? 1}`;
-      const group = ensureGroup(groupKey, author, baseTitle, total, version, cover.list || mail.list);
+      const groupKey = `series:${coverAuthor}|${normalizeTitle(baseTitle)}|v${version ?? 1}`;
+      const group = ensureGroup(groupKey, coverAuthor, baseTitle, total, version, cover.list || mail.list);
       if (cover.isCover) group.coverId = cover.id;
       if (!group.parts.some(existing => normalizeMsgIdKey(existing.id) === key)) group.parts.push(mail);
       if (!group.rootIds.includes(coverKey)) group.rootIds.push(coverKey);

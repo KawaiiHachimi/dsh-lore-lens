@@ -260,3 +260,13 @@ test('legacy mail.get responses separate duplicate deliveries before computing d
   assert.equal(result.summary.deletions,1);
   assert.equal(legacy.patch.files.length,2);
 });
+
+test('patches posted by a co-developer in the cover thread join the series', () => {
+  const cover = parseRawMail(Buffer.from('From: A <a@example.com>\nSubject: [PATCH v2 0/2] foo: cover\nMessage-ID: <cover2@example.com>\n\nCover\n'), { list: 'linux-block', source: 'test' });
+  const p1 = parseRawMail(Buffer.from('From: A <a@example.com>\nSubject: [PATCH v2 1/2] foo: one\nMessage-ID: <c1@example.com>\nIn-Reply-To: <cover2@example.com>\nReferences: <cover2@example.com>\n\nOne\n'), { list: 'linux-block', source: 'test' });
+  const p2 = parseRawMail(Buffer.from('From: B <b@example.com>\nSubject: [PATCH v2 2/2] foo: two\nMessage-ID: <c2@example.com>\nIn-Reply-To: <cover2@example.com>\nReferences: <cover2@example.com>\n\nTwo\n'), { list: 'linux-block', source: 'test' });
+  const resolved = resolveSeries([cover, p1, p2]);
+  assert.equal(resolved.seriesKeyById.get('cover2@example.com'), resolved.seriesKeyById.get('c2@example.com'));
+  const group = resolved.groups.get(resolved.seriesKeyById.get('c1@example.com'));
+  assert.equal(group.parts.length, 3);
+});

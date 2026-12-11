@@ -130,12 +130,16 @@ export function LetterText({ mail, images, t, matches }: { mail: ParsedMail; ima
 export function LetterAttachments({
   mail,
   parts,
+  seriesBusy,
+  seriesTotal,
   select,
   showFile,
   t,
 }: {
   mail: ParsedMail;
   parts: MailSummary[];
+  seriesBusy?: boolean;
+  seriesTotal?: number;
   select: (mail: MailSummary) => void;
   showFile: (path: string) => void;
   t: Translate;
@@ -192,7 +196,7 @@ export function LetterAttachments({
   };
   return (
     <>
-      {parts.length > 1 && (
+      {(parts.length > 1 || (seriesTotal ?? 0) > 1) && (
         <details open className="kp-attachment">
           <DisclosureTitle>
             <Icon name="envelope" />
@@ -200,6 +204,23 @@ export function LetterAttachments({
           </DisclosureTitle>
           <div className="kp-series-nav">
             {t('系列位置', 'Series position')} {Math.max(0, index + 1)} / {parts.length}
+            {seriesBusy && (
+              <small role="status">{t(' · 正在加载完整系列…', ' · Loading full series…')}</small>
+            )}
+            {!seriesBusy && (() => {
+              const total = seriesTotal ?? 0;
+              const cached = parts.filter((part) => (part.patchIndex ?? 0) > 0).length;
+              if (total <= 0 || cached >= total) return null;
+              return (
+                <small>
+                  {' · '}
+                  {t(
+                    `仅收录 ${cached} / ${total} 个补丁`,
+                    `${cached} / ${total} patches cached`,
+                  )}
+                </small>
+              );
+            })()}
             <span className="kp-flex" />
             {[
               [-1, t('上一封', 'Previous')],
