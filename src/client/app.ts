@@ -98,7 +98,13 @@ export function createPlugin() {
       ctx.slots.inject('sidebar.right.pane.tab.title', () =>
         ctx.slots.register(
           { name: 'sidebar.right.pane.tab.title', key: rightTabId },
-          () => createElement('span', null, title()),
+          () =>
+            createElement(
+              'span',
+              { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } },
+              rightIcon({ size: 16 }),
+              createElement('span', null, title()),
+            ),
         ),
       );
 
