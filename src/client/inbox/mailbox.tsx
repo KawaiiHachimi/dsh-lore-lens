@@ -10,7 +10,7 @@ import {
 import type { ArchiveCatalog, BootstrapData, InboxRow, KnownList } from '../../shared/types.js';
 import { rpc } from '../api.js';
 import { formatRelativeTime, type Translate } from '../i18n.js';
-import { Dialog, DisclosureTitle, Reveal, Icon, Tool, MailKind, message } from './ui.js';
+import { Dialog, DisclosureTitle, Reveal, Icon, Tool, MailKind, TooltipLayer, message } from './ui.js';
 import { inboxRow } from '../../shared/inbox.js';
 import { inboxDates } from '../../shared/mail-date.js';
 import { paneWidths, AI_MIN, INBOX_MIN } from '../../shared/pane-widths.js';
@@ -491,6 +491,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
         }
       }}
     >
+      <TooltipLayer />
       <header className="kp-bar">
         {narrow ? (
           screen === 'mail' && (
@@ -818,6 +819,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   className="kp-scope-choice"
                   key={id}
                   aria-pressed={box.filter === id}
+                  aria-label={label}
+                  data-tooltip={label}
                   onClick={() => box.setFilter(id)}
                   onDoubleClick={(e) => {
                     e.preventDefault();
@@ -825,7 +828,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   }}
                 >
                   <Icon name={icon} size={14} />
-                  {label}
+                  <span className="kp-scope-label">{label}</span>
                 </button>
               ))}
               {box.filter === 'patch' && (
@@ -838,15 +841,24 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   className="kp-text"
                   ref={viewsToggle}
                   aria-expanded={savedOpen}
+                  aria-label={t('视图', 'Views')}
+                  data-tooltip={t('视图', 'Views')}
                   onClick={() => setSavedOpen(!savedOpen)}
                 >
-                  {t('视图', 'Views')} <Icon name="down" size={12} />
+                  <span className="kp-scope-label kp-view-label">{t('视图', 'Views')}</span>{' '}
+                  <Icon name="down" size={12} />
                 </button>
               )}
               <span className="kp-flex" />
               {box.pending > 0 && (
-                <button className="kp-new-inline" onClick={() => void box.showNew()}>
-                  {t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
+                <button
+                  className="kp-new-inline"
+                  data-tooltip={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
+                  aria-label={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
+                  onClick={() => void box.showNew()}
+                >
+                  <span aria-hidden="true">↑ {box.pending}</span>
+                  <span className="kp-pending-label">{t(' 封新邮件', ' new')}</span>
                 </button>
               )}
             </nav>

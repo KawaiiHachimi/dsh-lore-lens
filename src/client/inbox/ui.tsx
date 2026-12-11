@@ -50,6 +50,120 @@ export function Icon({
     </svg>
   );
 }
+export function TooltipLayer() {
+  useEffect(() => {
+    const node = document.createElement('div');
+    node.className = 'kp-floating-tooltip';
+    node.setAttribute('role', 'tooltip');
+    node.setAttribute('popover', 'manual');
+    document.body.appendChild(node);
+    let current: HTMLElement | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    let frame = 0;
+    const close = () => {
+      node.dataset.visible = 'false';
+      try {
+        if (node.matches(':popover-open')) node.hidePopover?.();
+      } catch {
+        node.style.display = 'none';
+      }
+    };
+    const hide = () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      current = null;
+      close();
+    };
+    const place = (el: HTMLElement, text: string) => {
+      node.textContent = text;
+      node.style.left = '0px';
+      node.style.top = '0px';
+      node.style.display = '';
+      try {
+        node.showPopover?.();
+      } catch {
+        /* Fall back to a fixed element when popovers are unavailable. */
+      }
+      node.dataset.visible = 'false';
+      const rect = el.getBoundingClientRect();
+      const box = node.getBoundingClientRect();
+      const gap = 6;
+      const margin = 8;
+      let left = rect.left + rect.width / 2 - box.width / 2;
+      left = Math.max(margin, Math.min(window.innerWidth - box.width - margin, left));
+      const preferTop = Boolean(el.closest('.kp-question, .kp-answer-meta, .kp-inline-state'));
+      let top = preferTop ? rect.top - box.height - gap : rect.bottom + gap;
+      if (top < margin) top = rect.bottom + gap;
+      if (top + box.height > window.innerHeight - margin) {
+        top = Math.max(margin, rect.top - box.height - gap);
+      }
+      node.style.left = Math.round(left) + 'px';
+      node.style.top = Math.round(top) + 'px';
+      frame = requestAnimationFrame(() => {
+        if (current === el) node.dataset.visible = 'true';
+      });
+    };
+    const show = (el: HTMLElement) => {
+      const text = el.dataset.tooltip;
+      if (!text) return;
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      timer = setTimeout(() => {
+        current = el;
+        place(el, text);
+      }, 60);
+    };
+    const targetOf = (target: EventTarget | null) =>
+      target instanceof Element ? target.closest<HTMLElement>('[data-tooltip]') : null;
+    const onOver = (event: PointerEvent) => {
+      const el = targetOf(event.target);
+      if (el === current) return;
+      if (el) show(el);
+      else if (current !== null) hide();
+    };
+    const onOut = (event: PointerEvent) => {
+      const el = targetOf(event.target);
+      if (!el) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && el.contains(next)) return;
+      if (el === current || current === null) hide();
+    };
+    const onFocus = (event: FocusEvent) => {
+      const el = targetOf(event.target);
+      if (el && el.matches(':focus-visible')) show(el);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      const el = targetOf(event.target);
+      if (!el) return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && el.contains(next)) return;
+      hide();
+    };
+    const onScroll = () => {
+      if (current !== null) hide();
+    };
+    document.addEventListener('pointerover', onOver);
+    document.addEventListener('pointerout', onOut);
+    document.addEventListener('focusin', onFocus);
+    document.addEventListener('focusout', onFocusOut);
+    document.addEventListener('pointerdown', hide, true);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onScroll);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      document.removeEventListener('pointerover', onOver);
+      document.removeEventListener('pointerout', onOut);
+      document.removeEventListener('focusin', onFocus);
+      document.removeEventListener('focusout', onFocusOut);
+      document.removeEventListener('pointerdown', hide, true);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+      node.remove();
+    };
+  }, []);
+  return null;
+}
 export function DisclosureTitle({ children, title }: { children: ReactNode; title?: string }) {
   return (
     <summary className="kp-disclosure" title={title}>
