@@ -9,9 +9,19 @@ export interface DividerProps {
   reverse?: boolean;
   resize: (width: number | undefined, commit: boolean) => void;
   dragging: (active: boolean) => void;
+  collapse?: () => void;
 }
-export function PaneDivider({ label, size, min, max, reverse = false, resize, dragging }: DividerProps) {
-  const drag = useRef<{ id: number; x: number; start: number; last: number }>();
+export function PaneDivider({
+  label,
+  size,
+  min,
+  max,
+  reverse = false,
+  resize,
+  dragging,
+  collapse,
+}: DividerProps) {
+  const drag = useRef<{ id: number; x: number; start: number; last: number; collapseArmed: boolean }>();
   useEffect(
     () => () => {
       if (drag.current) dragging(false);
@@ -22,8 +32,12 @@ export function PaneDivider({ label, size, min, max, reverse = false, resize, dr
     const gesture = drag.current;
     if (!gesture) return;
     drag.current = undefined;
-    resize(gesture.last, true);
     dragging(false);
+    if (gesture.collapseArmed && collapse) {
+      collapse();
+      return;
+    }
+    resize(gesture.last, true);
   }
   return (
     <div
@@ -43,13 +57,15 @@ export function PaneDivider({ label, size, min, max, reverse = false, resize, dr
         e.preventDefault();
         e.currentTarget.focus({ preventScroll: true });
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { id: e.pointerId, x: e.clientX, start: size, last: size };
+        drag.current = { id: e.pointerId, x: e.clientX, start: size, last: size, collapseArmed: false };
         dragging(true);
       }}
       onPointerMove={(e) => {
         const gesture = drag.current;
         if (!gesture || gesture.id !== e.pointerId) return;
-        gesture.last = clampWidth(gesture.start + (reverse ? -1 : 1) * (e.clientX - gesture.x), min, max);
+        const raw = gesture.start + (reverse ? -1 : 1) * (e.clientX - gesture.x);
+        gesture.collapseArmed = collapse !== undefined && raw < min - 48;
+        gesture.last = clampWidth(gesture.collapseArmed ? min : raw, min, max);
         resize(gesture.last, false);
       }}
       onPointerUp={(e) => {

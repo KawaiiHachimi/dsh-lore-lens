@@ -189,7 +189,13 @@ export function Changes({
     return clampTreeWidth(Number.isFinite(saved) ? saved : 220);
   });
   const [treeDragging, setTreeDragging] = useState(false);
-  const treeDrag = useRef<{ id: number; startX: number; startWidth: number; workspaceWidth: number }>();
+  const treeDrag = useRef<{
+    id: number;
+    startX: number;
+    startWidth: number;
+    workspaceWidth: number;
+    collapseArmed: boolean;
+  }>();
   const directories = useMemo(() => {
     const groups = new Map<string, typeof files>();
     for (const f of files) {
@@ -417,21 +423,33 @@ export function Changes({
               startX: e.clientX,
               startWidth: treeWidth,
               workspaceWidth: workspace.current?.clientWidth ?? 1000,
+              collapseArmed: false,
             };
             setTreeDragging(true);
           }}
           onPointerMove={(e) => {
             const current = treeDrag.current;
             if (!current || current.id !== e.pointerId) return;
+            const raw = current.startWidth + e.clientX - current.startX;
+            current.collapseArmed = raw < 140 - 48;
+            if (current.collapseArmed) {
+              updateTreeWidth(140);
+              return;
+            }
             updateTreeWidth(clampTreeWidth(
-              current.startWidth + e.clientX - current.startX,
+              raw,
               current.workspaceWidth,
             ));
           }}
           onPointerUp={(e) => {
-            if (treeDrag.current?.id === e.pointerId) {
+            const current = treeDrag.current;
+            if (current?.id === e.pointerId) {
               treeDrag.current = undefined;
               setTreeDragging(false);
+              if (current.collapseArmed) {
+                setNav(false);
+                requestAnimationFrame(() => navToggle.current?.focus({ preventScroll: true }));
+              }
             }
           }}
           onLostPointerCapture={() => {

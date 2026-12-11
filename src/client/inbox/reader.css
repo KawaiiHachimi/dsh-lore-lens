@@ -137,69 +137,67 @@
 .kp-inbox-tools {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
+  gap: 4px;
+  padding: 3px 7px;
   border-bottom: 1px solid var(--line);
   flex: none;
 }
 .kp-inbox-tools .kp-scopes {
   flex: 1;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 .kp-inbox-tools .kp-scope-choice {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: none;
   gap: 4px;
+  height: 26px;
+  min-width: 26px;
   min-height: 26px;
   white-space: nowrap;
 }
-.kp-inbox-tools [data-tooltip]::after {
-  display: none;
+.kp-inbox-tools .kp-scopes .kp-scope-choice {
+  padding: 0 6px;
 }
-.kp-inbox-tools .kp-scope-choice::after,
-.kp-inbox-tools .kp-text::after {
-  right: auto;
-  left: 0;
+.kp-inbox-tools .kp-scopes .kp-text {
+  flex: none;
 }
-.kp-inbox-tools .kp-new-inline::after {
-  right: 0;
-  left: auto;
+.kp-inbox-tools:has(+ .kp-pending-row) {
+  border-bottom: 0;
 }
-.kp-inbox-tools .kp-new-inline {
+.kp-pending-row {
+  display: flex;
+  align-items: center;
+  padding: 1px 7px 4px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.kp-new-inline {
   white-space: nowrap;
 }
-@container kp-inbox (max-width: 410px) {
-  .kp-inbox-tools .kp-pending-label,
-  .kp-inbox-tools .kp-view-label {
-    display: none;
-  }
-  .kp-inbox-tools .kp-new-inline[data-tooltip]::after,
-  .kp-inbox-tools .kp-text[data-tooltip]::after {
-    display: block;
-  }
+.kp-scopes[data-density='selected'] .kp-scope-choice:not([aria-pressed='true']) {
+  width: 26px;
+  padding: 0;
+  gap: 0;
 }
-@container kp-inbox (max-width: 390px) {
-  .kp-inbox-tools {
-    gap: 4px;
-    padding-inline: 7px;
-  }
-  .kp-inbox-tools .kp-scopes {
-    flex-wrap: nowrap;
-  }
-  .kp-inbox-tools .kp-scopes .kp-scope-choice {
-    padding-inline: 4px;
-    gap: 0;
-  }
-  .kp-inbox-tools .kp-scope-label {
-    display: none;
-  }
-  .kp-inbox-tools .kp-scope-choice[data-tooltip]::after {
-    display: block;
-  }
+.kp-scopes[data-density='selected'] .kp-scope-choice:not([aria-pressed='true']) .kp-scope-label {
+  display: none;
 }
-.kp-inbox-tools .kp-scopes .kp-scope-choice {
-  padding: 2px 5px;
+.kp-scopes[data-density='icons'] .kp-view-label,
+.kp-scopes[data-density='icons'] .kp-scope-label {
+  display: none;
+}
+.kp-scopes[data-density='icons'] .kp-scope-choice {
+  width: 26px;
+  padding: 0;
+  gap: 0;
+}
+.kp-scopes[data-density='icons'] .kp-text {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
 }
 .kp-scope {
   display: flex;

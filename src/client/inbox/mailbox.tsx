@@ -166,6 +166,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
   const search = useRef<HTMLInputElement>(null);
   const [searchPanel, setSearchPanel] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const inboxTools = useRef<HTMLDivElement>(null);
+  const scopeNav = useRef<HTMLElement>(null);
   const catalogExtra = [
     ...new Set([
       ...box.settings.watchedLists,
@@ -441,6 +443,32 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     : hasSyncFailure
       ? t('同步失败 · 更多操作', 'Sync failed · More actions')
       : t('更多操作', 'More actions');
+  useLayoutEffect(() => {
+    const tools = inboxTools.current;
+    const nav = scopeNav.current;
+    if (!tools || !nav) return;
+    let frame = 0;
+    const fit = () => {
+      const candidates = ['full', 'selected', 'icons'] as const;
+      for (const density of candidates) {
+        nav.dataset.density = density;
+        if (nav.scrollWidth <= nav.clientWidth + 0.5) return;
+      }
+      nav.dataset.density = 'icons';
+    };
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(tools);
+    observer.observe(nav);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  });
   let day = '';
   return (
     <section
@@ -805,8 +833,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           className="kp-inbox"
           aria-label={t('邮件列表', 'Mail list')}
         >
-          <div className="kp-inbox-tools">
-            <nav className="kp-scopes" aria-label={t('浏览范围', 'Mail scope')}>
+          <div className="kp-inbox-tools" ref={inboxTools}>
+            <nav className="kp-scopes" ref={scopeNav} aria-label={t('浏览范围', 'Mail scope')}>
               {(
                 [
                   ['all', 'inbox', t('全部邮件', 'All mail')],
@@ -849,18 +877,6 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                   <Icon name="down" size={12} />
                 </button>
               )}
-              <span className="kp-flex" />
-              {box.pending > 0 && (
-                <button
-                  className="kp-new-inline"
-                  data-tooltip={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
-                  aria-label={t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
-                  onClick={() => void box.showNew()}
-                >
-                  <span aria-hidden="true">↑ {box.pending}</span>
-                  <span className="kp-pending-label">{t(' 封新邮件', ' new')}</span>
-                </button>
-              )}
             </nav>
             <Tool
               icon="check"
@@ -874,6 +890,13 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
               onClick={() => box.setCompact((compact) => !compact)}
             />
           </div>
+          {box.pending > 0 && (
+            <div className="kp-pending-row">
+              <button className="kp-new-inline" onClick={() => void box.showNew()}>
+                {t('↑ ' + box.pending + ' 封新邮件', '↑ ' + box.pending + ' new')}
+              </button>
+            </div>
+          )}
           <Reveal open={savedOpen && box.views.length > 0}>
             <div className="kp-view-list">
               {box.views.map((v) => (
@@ -1139,6 +1162,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
             size={widths.inbox}
             resize={resizeInbox}
             dragging={setDragging}
+            collapse={() => setCollapsed(true)}
           />
         )}
         <main className="kp-reader" aria-label={t('阅读器', 'Reader')}>
@@ -1166,6 +1190,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
                         max={widths.aiMax}
                         resize={resizeAi}
                         dragging={setDragging}
+                        collapse={closeAi}
                       />
                     ) : null
                   }

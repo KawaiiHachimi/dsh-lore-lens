@@ -106,6 +106,8 @@ export function TooltipLayer() {
     const show = (el: HTMLElement) => {
       const text = el.dataset.tooltip;
       if (!text) return;
+      const label = el.querySelector('.kp-scope-label, .kp-pending-label');
+      if (label && label.getClientRects().length > 0) return;
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       timer = setTimeout(() => {
