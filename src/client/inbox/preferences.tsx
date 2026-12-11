@@ -466,6 +466,33 @@ export function Preferences({
               />
               {t('显示邮件里的远程图片', 'Load remote images in mail')}
             </label>
+            <div className="kp-settings-group">
+              <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.showLeftEntry}
+                  disabled={draft.showLeftEntry && !draft.showRightEntry}
+                  onChange={(e) => update('showLeftEntry', e.target.checked)}
+                />
+                {t('显示左侧栏入口', 'Show left sidebar entry')}
+              </label>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.showRightEntry}
+                  disabled={draft.showRightEntry && !draft.showLeftEntry}
+                  onChange={(e) => update('showRightEntry', e.target.checked)}
+                />
+                {t('显示右侧栏入口', 'Show right sidebar entry')}
+              </label>
+              <p className="kp-muted">
+                {t(
+                  '至少保留一个侧边栏入口，避免隐藏后无法打开插件界面。',
+                  'Keep at least one sidebar entry so the plugin UI stays reachable.',
+                )}
+              </p>
+            </div>
           </>
         )}
         {tab === 'network' && (
@@ -731,33 +758,6 @@ export function Preferences({
             )}
           </>
         )}
-            <div className="kp-settings-group">
-              <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
-              <label className="kp-check">
-                <input
-                  type="checkbox"
-                  checked={draft.showLeftEntry}
-                  disabled={draft.showLeftEntry && !draft.showRightEntry}
-                  onChange={(e) => update('showLeftEntry', e.target.checked)}
-                />
-                {t('显示左侧栏入口', 'Show left sidebar entry')}
-              </label>
-              <label className="kp-check">
-                <input
-                  type="checkbox"
-                  checked={draft.showRightEntry}
-                  disabled={draft.showRightEntry && !draft.showLeftEntry}
-                  onChange={(e) => update('showRightEntry', e.target.checked)}
-                />
-                {t('显示右侧栏入口', 'Show right sidebar entry')}
-              </label>
-              <p className="kp-muted">
-                {t(
-                  '至少保留一个侧边栏入口，避免隐藏后无法打开插件界面。',
-                  'Keep at least one sidebar entry so the plugin UI stays reachable.',
-                )}
-              </p>
-            </div>
       </div>
       {error && (
         <p className="kp-notice" role="alert">
