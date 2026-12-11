@@ -13,6 +13,7 @@ import type {
 import { rpc } from '../api.js';
 import { splitFilter, filterQuery, userViews, writeLocal } from './reading-state.js';
 import { defaultFollowUpPrompts } from './follow-up-defaults.js';
+import { setSidebarEntries } from '../sidebar-prefs.js';
 import { formatBytes, type Translate } from '../i18n.js';
 import { DisclosureTitle, Dialog, Icon, message } from './ui.js';
 import type { Mailbox } from './mailbox.js';
@@ -167,6 +168,7 @@ export function Preferences({
         settings: { ...draft, followUpPrompts },
       });
       box.applySettings(r.settings);
+      setSidebarEntries(r.settings);
       close();
     } catch (e) {
       setError(message(e, t));
@@ -446,6 +448,25 @@ export function Preferences({
                   onChange={(e) => update('markReadOnOpen', e.target.checked)}
                 />
                 {t('打开邮件后自动标记已读', 'Mark messages as read when opened')}
+              </label>
+            </div>
+            <div className="kp-settings-group">
+              <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.showLeftEntry}
+                  onChange={(e) => update('showLeftEntry', e.target.checked)}
+                />
+                {t('显示左侧栏入口', 'Show left sidebar entry')}
+              </label>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.showRightEntry}
+                  onChange={(e) => update('showRightEntry', e.target.checked)}
+                />
+                {t('显示右侧栏入口', 'Show right sidebar entry')}
               </label>
             </div>
             <label className="kp-check">

@@ -100,6 +100,8 @@ export function defaultSettings() {
         hideBots: false,
         loadRemoteImages: false,
         markReadOnOpen: true,
+        showLeftEntry: true,
+        showRightEntry: true,
         locale: 'auto',
         aiProvider: '',
         aiModel: '',
@@ -195,6 +197,10 @@ export function sanitizeSettingsInput(input, current) {
         next.loadRemoteImages = input.loadRemoteImages;
     if (typeof input.markReadOnOpen === 'boolean')
         next.markReadOnOpen = input.markReadOnOpen;
+    if (typeof input.showLeftEntry === 'boolean')
+        next.showLeftEntry = input.showLeftEntry;
+    if (typeof input.showRightEntry === 'boolean')
+        next.showRightEntry = input.showRightEntry;
     if (input.locale === 'auto' || input.locale === 'zh' || input.locale === 'en')
         next.locale = input.locale;
     if (typeof input.aiProvider === 'string')

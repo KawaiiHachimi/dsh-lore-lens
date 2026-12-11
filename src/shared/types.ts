@@ -45,6 +45,8 @@ export interface Settings {
   hideBots: boolean;
   loadRemoteImages: boolean;
   markReadOnOpen: boolean;
+  showLeftEntry: boolean;
+  showRightEntry: boolean;
   locale: 'auto' | 'zh' | 'en';
   aiProvider: string;
   aiModel: string;
