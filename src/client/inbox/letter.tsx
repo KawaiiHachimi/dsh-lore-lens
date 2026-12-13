@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ParsedMail, MailSummary, SeriesReviewResult } from '../../shared/types.js';
 import type { Translate } from '../i18n.js';
 import { copyText, rpc } from '../api.js';
@@ -349,10 +349,12 @@ function PatchMeta({ mail, t }: { mail: ParsedMail; t: Translate }) {
     setCopied(label);
     window.setTimeout(() => setCopied((current) => (current === label ? '' : current)), 1500);
   }
-  const row = (label: string, value: string, display?: string, mono = true) => (
+  const row = (label: string, value: string, display?: ReactNode, mono = true) => (
     <div className="kp-meta-row" key={label + value}>
-      <dt>{label}</dt>
-      <dd className={mono ? 'kp-meta-mono' : undefined}>{display ?? value}</dd>
+      <dt title={label}>{label}</dt>
+      <dd className={mono ? 'kp-meta-mono' : undefined} title={value}>
+        {display ?? value}
+      </dd>
       {mono && (
         <button
           type="button"
@@ -364,6 +366,18 @@ function PatchMeta({ mail, t }: { mail: ParsedMail; t: Translate }) {
       )}
     </div>
   );
+  const fixDisplay = (value: string) => {
+    const match = /^([0-9a-f]{7,40})\s*(?:\((.*)\))?/i.exec(value.trim());
+    if (match === null) return value;
+    const sha = match[1];
+    const title = match[2]?.replace(/^["']|["']$/g, '');
+    return (
+      <>
+        <code>{sha}</code>
+        {title && title !== '' && <span className="kp-meta-title">{title}</span>}
+      </>
+    );
+  };
   return (
     <details open className="kp-attachment kp-patch-meta">
       <DisclosureTitle>
@@ -381,7 +395,7 @@ function PatchMeta({ mail, t }: { mail: ParsedMail; t: Translate }) {
         )}
         {changeIds.map((value) => row(t('变更标识', 'Change-Id'), value))}
         {fixes.map((value, index) =>
-          row(t('修复提交', 'Fixes') + (fixes.length > 1 ? ' ' + (index + 1) : ''), value, value.slice(0, 24)),
+          row(t('修复提交', 'Fixes') + (fixes.length > 1 ? ' ' + (index + 1) : ''), value, fixDisplay(value)),
         )}
         {links.map((value, index) => (
           <div className="kp-meta-row" key={'link' + index}>

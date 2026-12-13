@@ -1835,6 +1835,24 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.kp-meta-row dd:has(.kp-meta-title) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+.kp-meta-row dd code {
+  flex: none;
+}
+.kp-meta-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--dsw-font-family, inherit);
+  color: var(--muted);
+}
 .kp-meta-mono {
   font-family: var(--mono);
 }
