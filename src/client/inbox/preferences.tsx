@@ -33,7 +33,7 @@ export function Preferences({
   close,
 }: Props) {
   const [draft, setDraft] = useState(box.settings);
-  const [tab, setTab] = useState<'archives' | 'reading' | 'prompts' | 'network' | 'storage'>('archives');
+  const [tab, setTab] = useState<'archives' | 'interface' | 'reading' | 'prompts' | 'network' | 'storage'>('archives');
   const [name, setName] = useState('');
   const [chosenArchive, setChosenArchive] = useState('');
   const candidates = knownLists.filter((id) => !draft.watchedLists.includes(id) &&
@@ -228,6 +228,7 @@ export function Preferences({
         {(
           [
             ['archives', t('订阅', 'Subscriptions')],
+            ['interface', t('界面', 'Interface')],
             ['reading', t('阅读', 'Reading')],
             ['prompts', t('追问预设', 'Suggestions')],
             ['network', t('连接', 'Connection')],
@@ -322,28 +323,6 @@ export function Preferences({
         )}
         {tab === 'reading' && (
           <>
-            <label>
-              {t('界面语言', 'Interface language')}
-              <select
-                value={draft.locale}
-                onChange={(e) => update('locale', e.target.value as Settings['locale'])}
-              >
-                <option value="auto">{t('跟随 DSH', 'Follow DSH')}</option>
-                <option value="zh">简体中文</option>
-                <option value="en">English</option>
-              </select>
-            </label>
-            <label>
-              {t('译文与解读语言', 'Translation and explanation language')}
-              <select
-                value={draft.aiLanguage}
-                onChange={(e) => update('aiLanguage', e.target.value as Settings['aiLanguage'])}
-              >
-                <option value="auto">{t('跟随界面', 'Match interface')}</option>
-                <option value="zh">简体中文</option>
-                <option value="en">English</option>
-              </select>
-            </label>
             <div className="kp-settings-group">
               <h4>{t('AI 解读', 'AI analysis')}</h4>
               <label>
@@ -511,6 +490,32 @@ export function Preferences({
                 )}
               </p>
             </div>
+          </>
+        )}
+        {tab === 'interface' && (
+          <>
+            <label>
+              {t('界面语言', 'Interface language')}
+              <select
+                value={draft.locale}
+                onChange={(e) => update('locale', e.target.value as Settings['locale'])}
+              >
+                <option value="auto">{t('跟随 DSH', 'Follow DSH')}</option>
+                <option value="zh">简体中文</option>
+                <option value="en">English</option>
+              </select>
+            </label>
+            <label>
+              {t('译文与解读语言', 'Translation and explanation language')}
+              <select
+                value={draft.aiLanguage}
+                onChange={(e) => update('aiLanguage', e.target.value as Settings['aiLanguage'])}
+              >
+                <option value="auto">{t('跟随界面', 'Match interface')}</option>
+                <option value="zh">简体中文</option>
+                <option value="en">English</option>
+              </select>
+            </label>
             <div className="kp-settings-group">
               <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
               <label className="kp-check">
