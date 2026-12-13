@@ -133,6 +133,10 @@ export function defaultSettings(): Settings {
     markReadOnOpen: true,
     showLeftEntry: true,
     showRightEntry: true,
+    autoTranslate: false,
+    autoTranslateLetter: false,
+    autoTranslateThread: false,
+    autoAiAnalysis: false,
     locale: 'auto',
     aiProvider: '',
     aiModel: '',
@@ -254,6 +258,10 @@ export function sanitizeSettingsInput(input: unknown, current: Settings): Settin
   if (typeof input.markReadOnOpen === 'boolean') next.markReadOnOpen = input.markReadOnOpen;
   if (typeof input.showLeftEntry === 'boolean') next.showLeftEntry = input.showLeftEntry;
   if (typeof input.showRightEntry === 'boolean') next.showRightEntry = input.showRightEntry;
+  if (typeof input.autoTranslate === 'boolean') next.autoTranslate = input.autoTranslate;
+  if (typeof input.autoTranslateLetter === 'boolean') next.autoTranslateLetter = input.autoTranslateLetter;
+  if (typeof input.autoTranslateThread === 'boolean') next.autoTranslateThread = input.autoTranslateThread;
+  if (typeof input.autoAiAnalysis === 'boolean') next.autoAiAnalysis = input.autoAiAnalysis;
   if (!next.showLeftEntry && !next.showRightEntry) {
     // Keep at least one entry so the plugin UI remains reachable.
     if (base.showLeftEntry !== false) next.showLeftEntry = true;

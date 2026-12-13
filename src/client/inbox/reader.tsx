@@ -627,6 +627,12 @@ export function Reader({
                       images={box.settings.loadRemoteImages}
                       language={language}
                       visible={active && tab === 'letter'}
+                      autoTranslate={
+                        box.settings.autoTranslate &&
+                        box.settings.autoTranslateLetter &&
+                        active &&
+                        tab === 'letter'
+                      }
                       budget={box.settings.aiContextBudget}
                       t={t}
                       notify={notify}
@@ -656,6 +662,12 @@ export function Reader({
                   inspect={inspectReview}
                   key={id + language}
                   visible={active && tab === 'thread'}
+                  autoTranslate={
+                    box.settings.autoTranslate &&
+                    box.settings.autoTranslateThread &&
+                    active &&
+                    tab === 'thread'
+                  }
                   language={language}
                   budget={box.settings.aiContextBudget}
                   thread={thread}
@@ -822,7 +834,7 @@ export function Reader({
             language={language}
             t={t}
             notify={notify}
-            close={closeAi}
+            close={box.settings.autoAiAnalysis ? undefined : closeAi}
           />
         </aside>
       )}

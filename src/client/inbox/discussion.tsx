@@ -17,6 +17,7 @@ interface Props extends TranslationOptions {
   error: string;
   load: () => void;
   open: (id: string) => void;
+  autoTranslate?: boolean;
 }
 function InlineReply({ id, ...options }: TranslationOptions & { id: string; translated: boolean; visible: boolean; inspect: InspectReview }) {
   const { t } = options;
@@ -49,8 +50,14 @@ function InlineReply({ id, ...options }: TranslationOptions & { id: string; tran
     <small>{t('正在读取…', 'Loading…')}</small>
   );
 }
-export function Discussion({ thread, id, locale, language, budget, visible: active, inspect, t, busy, error, load, open }: Props) {
+export function Discussion({ thread, id, locale, language, budget, visible: active, inspect, t, busy, error, load, open, autoTranslate }: Props) {
   const [translated, setTranslated] = useState(false);
+  useEffect(() => {
+    if (autoTranslate) {
+      setTranslationError('');
+      setTranslated(true);
+    }
+  }, [autoTranslate, id]);
   const [answers, setAnswers] = useState(() => new Map<string, string>());
   const [translationError, setTranslationError] = useState('');
   const [folded, setFolded] = useState<Set<string>>(new Set());

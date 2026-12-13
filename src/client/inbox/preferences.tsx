@@ -467,6 +467,51 @@ export function Preferences({
               {t('显示邮件里的远程图片', 'Load remote images in mail')}
             </label>
             <div className="kp-settings-group">
+              <h4>{t('自动翻译与解读', 'Auto translate and analysis')}</h4>
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.autoTranslate}
+                  onChange={(e) => update('autoTranslate', e.target.checked)}
+                />
+                {t('允许开启自动翻译', 'Enable automatic translation')}
+              </label>
+              {draft.autoTranslate && (
+                <>
+                  <label className="kp-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.autoTranslateLetter}
+                      onChange={(e) => update('autoTranslateLetter', e.target.checked)}
+                    />
+                    {t('邮件正文页自动翻译', 'Translate the letter page automatically')}
+                  </label>
+                  <label className="kp-check">
+                    <input
+                      type="checkbox"
+                      checked={draft.autoTranslateThread}
+                      onChange={(e) => update('autoTranslateThread', e.target.checked)}
+                    />
+                    {t('讨论页自动翻译', 'Translate the discussion page automatically')}
+                  </label>
+                </>
+              )}
+              <label className="kp-check">
+                <input
+                  type="checkbox"
+                  checked={draft.autoAiAnalysis}
+                  onChange={(e) => update('autoAiAnalysis', e.target.checked)}
+                />
+                {t('自动 AI 解读（面板常驻并自动生成）', 'Automatic AI analysis (panel stays open and runs automatically)')}
+              </label>
+              <p className="kp-muted">
+                {t(
+                  '两项默认关闭；只有勾选的页面会自动触发翻译。',
+                  'Both are off by default; only selected pages trigger translation automatically.',
+                )}
+              </p>
+            </div>
+            <div className="kp-settings-group">
               <h4>{t('侧边栏入口', 'Sidebar entries')}</h4>
               <label className="kp-check">
                 <input

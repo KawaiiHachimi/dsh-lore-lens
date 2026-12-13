@@ -47,6 +47,10 @@ export interface Settings {
   markReadOnOpen: boolean;
   showLeftEntry: boolean;
   showRightEntry: boolean;
+  autoTranslate: boolean;
+  autoTranslateLetter: boolean;
+  autoTranslateThread: boolean;
+  autoAiAnalysis: boolean;
   locale: 'auto' | 'zh' | 'en';
   aiProvider: string;
   aiModel: string;

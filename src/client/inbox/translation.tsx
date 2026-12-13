@@ -51,6 +51,7 @@ interface BodyProps extends TranslationOptions {
   mail: ParsedMail;
   visible: boolean;
   images: boolean;
+  autoTranslate?: boolean;
 }
 
 function useTranslatedBody({ mail, language, budget, visible, images, t, inspect }: BodyProps, translated: boolean) {
@@ -155,8 +156,11 @@ export function TranslatedReply(props: BodyProps & { translated: boolean }) {
 }
 
 export function TranslatableLetter(props: BodyProps & { notify: (s: string) => void }) {
-  const { mail, t, notify } = props;
+  const { mail, t, notify, autoTranslate } = props;
   const [translated, setTranslated] = useState(false);
+  useEffect(() => {
+    if (autoTranslate) setTranslated(true);
+  }, [autoTranslate, mail.id]);
   const { content, running, readText } = useTranslatedBody(props, translated);
   return (
     <article className="kp-letter-card">

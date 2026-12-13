@@ -225,7 +225,8 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
     return { rows, current: anchor };
   }, [visibleRows, activeId, root?.key, seriesRow]);
   const followSeries = useRef(false);
-  const aiOpen = !!activeId && aiFor === activeId && (!narrow || screen === 'mail');
+  const autoAi = box.settings.autoAiAnalysis === true;
+  const aiOpen = !!activeId && (autoAi || aiFor === activeId) && (!narrow || screen === 'mail');
   const widths = paneWidths(width ?? 1000, collapsed, aiOpen, inboxWidth, aiWidth);
   function resizeInbox(value: number | undefined, commit: boolean) {
     setInboxWidth(value);
@@ -502,7 +503,7 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           closeMenu();
           return;
         }
-        if (e.key === 'Escape' && aiOpen && !dialog && !e.defaultPrevented && !e.nativeEvent.isComposing) {
+        if (e.key === 'Escape' && aiOpen && !autoAi && !dialog && !e.defaultPrevented && !e.nativeEvent.isComposing) {
           e.preventDefault();
           closeAi();
           return;
@@ -802,6 +803,10 @@ function Workspace({ boot, useLocale }: Props & { boot: BootstrapData }) {
           aria-label={t('AI 解读', 'AI reader')}
           disabled={!activeId || (readyId !== activeId && !(narrow && screen === 'inbox'))}
           onClick={() => {
+            if (autoAi) {
+              setScreen('mail');
+              return;
+            }
             if (aiOpen) closeAi();
             else {
               setScreen('mail');

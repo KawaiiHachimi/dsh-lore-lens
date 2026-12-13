@@ -34,6 +34,10 @@ test('AI settings default to low reasoning effort', () => {
   assert.equal(base.autoSync, true);
   assert.equal(base.markReadOnOpen, true);
   assert.equal(base.showFollowUpSuggestions, true);
+  assert.equal(base.autoTranslate, false);
+  assert.equal(base.autoTranslateLetter, false);
+  assert.equal(base.autoTranslateThread, false);
+  assert.equal(base.autoAiAnalysis, false);
   assert.equal(sanitizeSettingsInput({ aiReasoningEffort: 'high' }, base).aiReasoningEffort, 'high');
   assert.equal(
     sanitizeSettingsInput({ translationReasoningEffort: 'medium' }, base).translationReasoningEffort,
