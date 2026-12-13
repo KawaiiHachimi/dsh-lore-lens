@@ -373,10 +373,17 @@
 }
 .kp-scopes button:not(.kp-tool),
 .kp-dialog-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.25;
   font-size: 12px;
   border-radius: 6px;
   padding: 4px 10px;
   color: var(--muted);
+}
+.kp-dialog-tabs button > svg {
+  flex: none;
 }
 .kp-scopes button[aria-pressed='true'],
 .kp-dialog-tabs button[aria-pressed='true'] {

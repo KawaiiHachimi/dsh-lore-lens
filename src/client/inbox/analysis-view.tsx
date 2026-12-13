@@ -174,7 +174,7 @@ export function AnalysisView({
       </header>
       <nav className="kp-dialog-tabs" aria-label={t('AI 工具', 'AI tools')}>
         <button aria-pressed={!timelineOpen} onClick={() => setTimelineOpen(false)}>
-          <Icon name="post" size={13} /> {t('邮件解读', 'Mail analysis')}
+          <Icon name="chat" size={13} /> {t('邮件解读', 'Mail analysis')}
         </button>
         <button aria-pressed={timelineOpen} onClick={() => setTimelineOpen(true)}>
           <Icon name="versions" size={13} /> {t('关联时间线', 'Related timeline')}
