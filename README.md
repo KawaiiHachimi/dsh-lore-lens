@@ -100,7 +100,7 @@ https://github.com/KawaiiHachimi/dsh-lore-lens
 - 插件包名：`dsh-lore-lens`
 - 运行时插件 ID：`lore-lens`
 - 界面入口：左侧栏「内核透镜 / Lore Lens」
-- DSH 版本要求：`^0.2.3-alpha.4`
+- DSH 版本要求：`^0.2.3-alpha.4 || ^0.3.0-rc.1`
 
 ### 本地运行 b4 的前置条件
 
